@@ -171,16 +171,11 @@ run_runtime() {
   "$cli" add devpanel --yes || return
   "$cli" add otel --yes || return
   "$cli" generate module items --gorm || return
-  # The DevPanel wiring the docs describe must compile.
-  python3 - <<'PYEDIT' || return
-import re
-path = "cmd/main.go"
-src = open(path).read()
-new = src.replace("_ = setupOtel(app, appLogger)", "otelProvider := setupOtel(app, appLogger)\n\totelProvider.RegisterWithPanel(panel)")
-if new == src:
-    raise SystemExit("setupOtel call not found in cmd/main.go")
-open(path, "w").write(new)
-PYEDIT
+  # keel add registers each addon with DevPanel on its own.
+  local reg
+  for reg in "db.RegisterWithPanel(panel)" "otelProvider.RegisterWithPanel(panel)"; do
+    grep -qF "$reg" cmd/main.go || { echo "keel add did not write $reg" >&2; cat cmd/main.go >&2; return 1; }
+  done
   CGO_ENABLED=0 go build -o app ./cmd || return
   python3 -c 'import sqlite3, sys; c = sqlite3.connect("app.db"); c.executescript(open(sys.argv[1]).read()); c.commit()' db/schema/items.sql || return
 
@@ -236,6 +231,11 @@ YAML
   expect_status 404 GET "/items/$id" || return
   expect_status 422 POST /items '{}' || return
   expect_status 404 GET /no/such/route || return
+  # Both registered addons appear in the running DevPanel.
+  expect_status 200 GET /keel/panel/addons || return
+  for reg in /keel/panel/addons/otel /keel/panel/addons/gorm; do
+    grep -qF "href=\"$reg\"" "$workspace/last-body" || { echo "DevPanel does not list $reg" >&2; return 1; }
+  done
 
   sleep 2 # let one metric export interval pass
   kill -TERM "$app_pid"

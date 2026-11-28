@@ -23,6 +23,17 @@ type Manifest struct {
 	Capabilities []string `json:"capabilities,omitempty"`
 	Resources    []string `json:"resources,omitempty"`
 	Steps        []Step   `json:"steps"`
+
+	// Panel declares how the addon joins DevPanel. Older CLIs ignore it,
+	// which is why it is not a step type.
+	Panel *PanelSpec `json:"panel,omitempty"`
+}
+
+// PanelSpec describes an addon that streams events to DevPanel.
+type PanelSpec struct {
+	// Register is the variable in cmd/main.go that implements
+	// RegisterWithPanel(contracts.PanelRegistry), e.g. "db".
+	Register string `json:"register,omitempty"`
 }
 
 // Step is a single installation action defined in keel-addon.json.
