@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.24.0](https://github.com/slice-soft/keel/compare/v1.23.0...v1.24.0) (2026-11-28)
+
+
+### Features
+
+* ecosystem smoke test and clearer doctor tidy errors ([#61](https://github.com/slice-soft/keel/issues/61)) ([9fe3bda](https://github.com/slice-soft/keel/commit/9fe3bda1d6501281b174aedc3687e11f69eb40c0))
+
+
+### Bug Fixes
+
+* generated code compiles in every generator combination ([#62](https://github.com/slice-soft/keel/issues/62)) ([c11e533](https://github.com/slice-soft/keel/commit/c11e5332c73921d5bbffcc11a50e4887359c413e))
+
 ## [1.23.0](https://github.com/slice-soft/keel/compare/v1.22.0...v1.23.0) (2026-09-02)
 
 
