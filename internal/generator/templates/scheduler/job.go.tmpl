@@ -4,10 +4,9 @@ import (
 	"context"
 
 	"github.com/slice-soft/ss-keel-core/contracts"
-	"github.com/slice-soft/ss-keel-core/logger"
 )
 
-func New{{.PascalName}}Job(log *logger.Logger) contracts.Job {
+func New{{.PascalName}}Job(log contracts.Logger) contracts.Job {
 	return contracts.Job{
 		Name:     "{{.KebabName}}",
 		Schedule: "* * * * *",
@@ -17,7 +16,7 @@ func New{{.PascalName}}Job(log *logger.Logger) contracts.Job {
 	}
 }
 
-func handle{{.PascalName}}(ctx context.Context, log *logger.Logger) error {
+func handle{{.PascalName}}(ctx context.Context, log contracts.Logger) error {
 	_ = ctx
 	if log != nil {
 		log.Info("running {{.KebabName}} scheduler job")

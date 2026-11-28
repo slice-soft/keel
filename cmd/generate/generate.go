@@ -574,6 +574,7 @@ func regenerateModuleRegistry(moduleName string) error {
 	moduleData.Repositories = toRepositoryRegistrations(moduleName, repositories)
 	moduleData.Services = toServiceRegistrations(services, moduleData.Repositories)
 	moduleData.Controllers = toControllerRegistrations(controllers, moduleData.Services)
+	markUnconsumed(moduleData.Repositories, moduleData.Services, moduleData.Controllers)
 	moduleData.UsesGormDatabase = hasGormBackedRepository(moduleData.Repositories)
 	moduleData.UsesMongoDatabase = hasMongoBackedRepository(moduleData.Repositories)
 	moduleData.UsesDatabase = moduleData.UsesGormDatabase || moduleData.UsesMongoDatabase
@@ -685,6 +686,28 @@ func toControllerRegistrations(names []string, services []generator.ComponentReg
 		items = append(items, item)
 	}
 	return items
+}
+
+// markUnconsumed flags repositories no service receives and services no
+// controller receives, so the registry can discard them with `_ =`.
+func markUnconsumed(repositories, services, controllers []generator.ComponentRegistration) {
+	consumed := make(map[string]bool, len(services)+len(controllers))
+	for _, service := range services {
+		if service.HasRepository {
+			consumed[service.RepositoryVar] = true
+		}
+	}
+	for _, controller := range controllers {
+		if controller.HasService {
+			consumed[controller.ServiceVar] = true
+		}
+	}
+	for i := range repositories {
+		repositories[i].Unconsumed = !consumed[repositories[i].VarName+"Repository"]
+	}
+	for i := range services {
+		services[i].Unconsumed = !consumed[services[i].VarName+"Service"]
+	}
 }
 
 func hasGormBackedRepository(repositories []generator.ComponentRegistration) bool {

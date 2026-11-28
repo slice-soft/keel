@@ -4,15 +4,14 @@ import (
 	"context"
 
 	"github.com/slice-soft/ss-keel-core/contracts"
-	"github.com/slice-soft/ss-keel-core/logger"
 )
 
 type {{.PascalName}}Publisher struct {
 	pub contracts.Publisher
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func New{{.PascalName}}Publisher(pub contracts.Publisher, log *logger.Logger) *{{.PascalName}}Publisher {
+func New{{.PascalName}}Publisher(pub contracts.Publisher, log contracts.Logger) *{{.PascalName}}Publisher {
 	return &{{.PascalName}}Publisher{pub: pub, log: log}
 }
 

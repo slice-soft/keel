@@ -42,6 +42,10 @@ type ComponentRegistration struct {
 	UsesDatabaseRepo bool
 	UsesGormRepo     bool
 	UsesMongoRepo    bool
+	// Unconsumed marks a repository or service that no other generated
+	// component receives. The module registry still builds it, and must
+	// discard it explicitly or Go rejects it as "declared and not used".
+	Unconsumed bool
 }
 
 // NewData builds Data from a name in any supported format.

@@ -5,7 +5,6 @@ import (
 
 	"github.com/slice-soft/ss-keel-core/contracts"
 	"github.com/slice-soft/ss-keel-core/core/httpx"
-	"github.com/slice-soft/ss-keel-core/logger"
 )
 
 type {{.PascalName}}RepositoryContract interface {
@@ -13,12 +12,12 @@ type {{.PascalName}}RepositoryContract interface {
 }
 
 type {{.PascalName}}Repository struct {
-	log *logger.Logger
+	log contracts.Logger
 }
 
 var _ {{.PascalName}}RepositoryContract = (*{{.PascalName}}Repository)(nil)
 
-func New{{.PascalName}}Repository(log *logger.Logger) *{{.PascalName}}Repository {
+func New{{.PascalName}}Repository(log contracts.Logger) *{{.PascalName}}Repository {
 	return &{{.PascalName}}Repository{log: log}
 }
 

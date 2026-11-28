@@ -5,7 +5,7 @@ import (
 
 	"github.com/slice-soft/ss-keel-core/core"
 	"github.com/slice-soft/ss-keel-core/core/httpx"
-	"github.com/slice-soft/ss-keel-core/logger"
+	"github.com/slice-soft/ss-keel-core/contracts"
 )
 
 type {{.PascalName}}ServiceContract interface {
@@ -19,10 +19,10 @@ type {{.PascalName}}ServiceContract interface {
 
 type {{.PascalName}}Controller struct {
 	svc {{.PascalName}}ServiceContract
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func New{{.PascalName}}Controller(svc {{.PascalName}}ServiceContract, log *logger.Logger) *{{.PascalName}}Controller {
+func New{{.PascalName}}Controller(svc {{.PascalName}}ServiceContract, log contracts.Logger) *{{.PascalName}}Controller {
 	return &{{.PascalName}}Controller{svc: svc, log: log}
 }
 

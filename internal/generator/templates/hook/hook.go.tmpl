@@ -3,14 +3,14 @@ package hooks
 import (
 	"context"
 
-	"github.com/slice-soft/ss-keel-core/logger"
+	"github.com/slice-soft/ss-keel-core/contracts"
 )
 
 type {{.PascalName}}Hook struct {
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func New{{.PascalName}}Hook(log *logger.Logger) *{{.PascalName}}Hook {
+func New{{.PascalName}}Hook(log contracts.Logger) *{{.PascalName}}Hook {
 	return &{{.PascalName}}Hook{log: log}
 }
 
