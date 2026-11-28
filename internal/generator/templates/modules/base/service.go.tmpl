@@ -1,17 +1,17 @@
 package {{.PackageName}}
 
-import "github.com/slice-soft/ss-keel-core/logger"
+import "github.com/slice-soft/ss-keel-core/contracts"
 
 type {{.PascalName}}Service struct {
 	repository any
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func New{{.PascalName}}Service(log *logger.Logger) *{{.PascalName}}Service {
+func New{{.PascalName}}Service(log contracts.Logger) *{{.PascalName}}Service {
 	return &{{.PascalName}}Service{log: log}
 }
 
-func New{{.PascalName}}ServiceWithRepository(repository any, log *logger.Logger) *{{.PascalName}}Service {
+func New{{.PascalName}}ServiceWithRepository(repository any, log contracts.Logger) *{{.PascalName}}Service {
 	return &{{.PascalName}}Service{
 		repository: repository,
 		log:        log,

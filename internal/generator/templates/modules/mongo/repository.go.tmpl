@@ -7,7 +7,6 @@ import (
 	"github.com/slice-soft/ss-keel-core/contracts"
 	"github.com/slice-soft/ss-keel-core/core"
 	"github.com/slice-soft/ss-keel-core/core/httpx"
-	"github.com/slice-soft/ss-keel-core/logger"
 	"github.com/slice-soft/ss-keel-mongo/mongo"
 )
 
@@ -26,12 +25,12 @@ type {{.PascalName}}MongoDocument struct {
 
 type {{.PascalName}}Repository struct {
 	repo *mongo.MongoRepository[{{.PascalName}}MongoDocument, string]
-	log *logger.Logger
+	log contracts.Logger
 }
 
 var _ {{.PascalName}}RepositoryContract = (*{{.PascalName}}Repository)(nil)
 
-func New{{.PascalName}}Repository(log *logger.Logger, client *mongo.Client) *{{.PascalName}}Repository {
+func New{{.PascalName}}Repository(log contracts.Logger, client *mongo.Client) *{{.PascalName}}Repository {
 	return &{{.PascalName}}Repository{
 		repo: mongo.NewRepository[{{.PascalName}}MongoDocument, string](client, "{{.SnakeName}}"),
 		log:  log,

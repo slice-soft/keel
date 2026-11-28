@@ -2,15 +2,15 @@ package starter
 
 import (
 	"github.com/slice-soft/ss-keel-core/core/httpx"
-	"github.com/slice-soft/ss-keel-core/logger"
+	"github.com/slice-soft/ss-keel-core/contracts"
 )
 
 type Controller struct {
 	svc *Service
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func NewController(svc *Service, log *logger.Logger) *Controller {
+func NewController(svc *Service, log contracts.Logger) *Controller {
 	return &Controller{svc: svc, log: log}
 }
 

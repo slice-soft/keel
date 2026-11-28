@@ -1,8 +1,8 @@
 package {{.PackageName}}
 
 import (
+	"github.com/slice-soft/ss-keel-core/contracts"
 	"github.com/slice-soft/ss-keel-core/core"
-	"github.com/slice-soft/ss-keel-core/logger"
 {{- if .UsesGormDatabase }}
 	"github.com/slice-soft/ss-keel-gorm/database"
 {{- end }}
@@ -12,7 +12,7 @@ import (
 )
 
 type Module struct {
-	log *logger.Logger
+	log contracts.Logger
 {{- if .UsesGormDatabase }}
 	db  *database.DBinstance
 {{- end }}
@@ -21,7 +21,7 @@ type Module struct {
 {{- end }}
 }
 
-func NewModule(log *logger.Logger{{- if .UsesGormDatabase }}, db *database.DBinstance{{- end }}{{- if .UsesMongoDatabase }}, mongoClient *mongo.Client{{- end }}) *Module {
+func NewModule(log contracts.Logger{{- if .UsesGormDatabase }}, db *database.DBinstance{{- end }}{{- if .UsesMongoDatabase }}, mongoClient *mongo.Client{{- end }}) *Module {
 	return &Module{
 		log: log,
 {{- if .UsesGormDatabase }}
@@ -43,6 +43,9 @@ func (m *Module) Register(app *core.App) {
 {{- else }}
 		{{.VarName}}Repository := New{{.PascalName}}Repository(m.log)
 {{- end }}
+{{- if .Unconsumed }}
+	_ = {{.VarName}}Repository // not passed to a service yet
+{{- end }}
 {{- end }}
 {{- end }}
 {{- if .Services }}
@@ -51,6 +54,9 @@ func (m *Module) Register(app *core.App) {
 	{{.VarName}}Service := New{{.PascalName}}ServiceWithRepository({{.RepositoryVar}}, m.log)
 {{- else }}
 	{{.VarName}}Service := New{{.PascalName}}Service(m.log)
+{{- end }}
+{{- if .Unconsumed }}
+	_ = {{.VarName}}Service // not passed to a controller yet
 {{- end }}
 {{- end }}
 {{- end }}

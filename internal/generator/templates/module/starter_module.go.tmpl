@@ -1,15 +1,15 @@
 package starter
 
 import (
+	"github.com/slice-soft/ss-keel-core/contracts"
 	"github.com/slice-soft/ss-keel-core/core"
-	"github.com/slice-soft/ss-keel-core/logger"
 )
 
 type Module struct {
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func NewModule(log *logger.Logger) *Module {
+func NewModule(log contracts.Logger) *Module {
 	return &Module{log: log}
 }
 

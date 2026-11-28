@@ -690,6 +690,14 @@ func TestGenerateMongoRepositoryCreatesSeparateEntityFile(t *testing.T) {
 	if !strings.Contains(repositoryContent, "type CustomerMongoDocument struct") {
 		t.Fatalf("expected repository to define a persistence document instead, got:\n%s", repositoryContent)
 	}
+	// The entity embeds mongo.EntityBase, so ID is a promoted field: setting it
+	// directly in a CustomerEntity literal does not compile, and the timestamps
+	// must round-trip through the document.
+	for _, want := range []string{"EntityBase: mongo.EntityBase{", "CreatedAt: entity.CreatedAt", "entity.OnCreate()", "entity.OnUpdate()"} {
+		if !strings.Contains(repositoryContent, want) {
+			t.Fatalf("expected repository to contain %q, got:\n%s", want, repositoryContent)
+		}
+	}
 }
 
 func TestGenerateRepositoryWithBothAddonsPromptsBackendSelection(t *testing.T) {

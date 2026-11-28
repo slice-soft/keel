@@ -2,10 +2,10 @@ package middleware
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/slice-soft/ss-keel-core/logger"
+	"github.com/slice-soft/ss-keel-core/contracts"
 )
 
-func {{.PascalName}}(log *logger.Logger) fiber.Handler {
+func {{.PascalName}}(log contracts.Logger) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		if log != nil {
 			log.Debug("executing {{.KebabName}} middleware")

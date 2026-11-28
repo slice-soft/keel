@@ -7,19 +7,19 @@ import (
 
 	"github.com/slice-soft/ss-keel-core/core"
 	"github.com/slice-soft/ss-keel-core/core/httpx"
-	"github.com/slice-soft/ss-keel-core/logger"
+	"github.com/slice-soft/ss-keel-core/contracts"
 )
 
 type {{.PascalName}}Service struct {
 	repository {{.PascalName}}RepositoryContract
-	log        *logger.Logger
+	log        contracts.Logger
 }
 
-func New{{.PascalName}}Service(log *logger.Logger) *{{.PascalName}}Service {
+func New{{.PascalName}}Service(log contracts.Logger) *{{.PascalName}}Service {
 	return &{{.PascalName}}Service{log: log}
 }
 
-func New{{.PascalName}}ServiceWithRepository(repository {{.PascalName}}RepositoryContract, log *logger.Logger) *{{.PascalName}}Service {
+func New{{.PascalName}}ServiceWithRepository(repository {{.PascalName}}RepositoryContract, log contracts.Logger) *{{.PascalName}}Service {
 	return &{{.PascalName}}Service{
 		repository: repository,
 		log:        log,

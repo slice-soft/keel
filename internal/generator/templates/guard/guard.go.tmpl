@@ -3,16 +3,15 @@ package guards
 import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/slice-soft/ss-keel-core/contracts"
-	"github.com/slice-soft/ss-keel-core/logger"
 )
 
 type {{.PascalName}}Guard struct {
-	log *logger.Logger
+	log contracts.Logger
 }
 
 var _ contracts.Guard = (*{{.PascalName}}Guard)(nil)
 
-func New{{.PascalName}}Guard(log *logger.Logger) *{{.PascalName}}Guard {
+func New{{.PascalName}}Guard(log contracts.Logger) *{{.PascalName}}Guard {
 	return &{{.PascalName}}Guard{log: log}
 }
 

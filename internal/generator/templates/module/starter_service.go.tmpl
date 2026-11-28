@@ -1,12 +1,12 @@
 package starter
 
-import "github.com/slice-soft/ss-keel-core/logger"
+import "github.com/slice-soft/ss-keel-core/contracts"
 
 type Service struct {
-	log *logger.Logger
+	log contracts.Logger
 }
 
-func NewService(log *logger.Logger) *Service {
+func NewService(log contracts.Logger) *Service {
 	return &Service{log: log}
 }
 
