@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/slice-soft/keel/compare/v1.24.0...v1.25.0) (2026-11-28)
+
+
+### Features
+
+* keel add registers addons with DevPanel ([#65](https://github.com/slice-soft/keel/issues/65)) ([872538e](https://github.com/slice-soft/keel/commit/872538ef2be2baa88e19ca120627737ee1412a6c))
+
 ## [1.24.0](https://github.com/slice-soft/keel/compare/v1.23.0...v1.24.0) (2026-11-28)
 
 
