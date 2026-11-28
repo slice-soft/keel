@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/ecosystem-smoke.yml"
       - "scripts/smoke-ecosystem.sh"
+      - "scripts/smoke-check-telemetry.py"
+      - "internal/generator/templates/**"
   workflow_dispatch:
   schedule:
     # Published manifests and addon modules change without a CLI release.
