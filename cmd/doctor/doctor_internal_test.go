@@ -91,6 +91,22 @@ func TestDoctor_FailsWhenBuildFails(t *testing.T) {
 	}
 }
 
+func TestHasGoModTidyDiff(t *testing.T) {
+	for _, tc := range []struct {
+		output string
+		want   bool
+	}{
+		{"diff current/go.mod tidy/go.mod\n-go 1.25\n+go 1.25.0", true},
+		{"go: downloading dependency\ndiff current/go.sum tidy/go.sum", true},
+		{"go: lookup proxy.golang.org: no such host", false},
+		{"", false},
+	} {
+		if got := hasGoModTidyDiff(tc.output); got != tc.want {
+			t.Errorf("hasGoModTidyDiff(%q) = %v, want %v", tc.output, got, tc.want)
+		}
+	}
+}
+
 func TestCheckPlaceholderPropertyEnvVars_WarnsOnInsecureDefault(t *testing.T) {
 	resetDoctorDeps(t)
 
