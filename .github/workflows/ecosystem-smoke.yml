@@ -1,0 +1,28 @@
+name: Ecosystem smoke test
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/ecosystem-smoke.yml"
+      - "scripts/smoke-ecosystem.sh"
+  workflow_dispatch:
+  schedule:
+    # Published manifests and addon modules change without a CLI release.
+    - cron: "0 13 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+      - name: Download the public addon registry
+        run: curl --fail --silent --show-error --max-time 30 -o "$RUNNER_TEMP/registry.json" https://raw.githubusercontent.com/slice-soft/ss-keel-addons/main/registry.json
+      - name: Scaffold, install, diagnose, build and test
+        run: bash scripts/smoke-ecosystem.sh "$RUNNER_TEMP/registry.json"

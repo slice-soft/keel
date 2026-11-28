@@ -67,3 +67,18 @@ make coverage
 go test -v ./internal/generator/...
 ```
 
+### Ecosystem smoke test
+
+With Bash, Python 3, Go and internet access, run:
+
+```bash
+bash scripts/smoke-ecosystem.sh ../ss-keel-addons/registry.json
+```
+
+The script builds the CLI from the checkout, creates disposable projects and
+checks addon installation, module generation, `keel doctor`, compilation, vet
+and tests. It uses the aliases in the supplied registry and downloads addon
+manifests and modules through the normal CLI flow. Run it from the
+**Ecosystem smoke test** workflow in GitHub Actions to use the published
+registry. The checks do not require credentials for external services.
+

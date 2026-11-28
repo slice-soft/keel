@@ -439,9 +439,13 @@ func checkCompileReadiness(hasErrors *bool, hasWarnings *bool) {
 
 	tidyOutput, err := runGoModTidyDiffFn()
 	if err != nil {
-		checkErr("go.mod/go.sum are not tidy — run: go mod tidy")
+		if hasGoModTidyDiff(tidyOutput) {
+			checkErr("go.mod/go.sum are not tidy — run: go mod tidy")
+		} else {
+			checkErr(fmt.Sprintf("go mod tidy -diff failed: %v", err))
+		}
 		printCommandOutput(tidyOutput)
-		checkWarn("skipping go build ./... until module metadata is clean")
+		checkWarn("skipping go build ./... because module readiness could not be verified")
 		*hasErrors = true
 		return
 	}
@@ -455,6 +459,16 @@ func checkCompileReadiness(hasErrors *bool, hasWarnings *bool) {
 		return
 	}
 	checkOk("go build ./... passed")
+}
+
+func hasGoModTidyDiff(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		switch strings.TrimSpace(line) {
+		case "diff current/go.mod tidy/go.mod", "diff current/go.sum tidy/go.sum":
+			return true
+		}
+	}
+	return false
 }
 
 func printSummary(hasErrors, hasWarnings bool) {
