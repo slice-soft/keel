@@ -77,7 +77,16 @@ bash scripts/smoke-ecosystem.sh ../ss-keel-addons/registry.json
 
 The script builds the CLI from the checkout, creates disposable projects and
 checks addon installation, module generation, `keel doctor`, compilation, vet
-and tests. It uses the aliases in the supplied registry and downloads addon
+and tests. Two more cases go further:
+
+- `dr-generators` generates every component type and variant into one project
+  and requires it to be gofmt-clean, build without cgo, vet and pass tests.
+- `dr-runtime` runs a generated GORM CRUD app built with `CGO_ENABLED=0`,
+  exercises every verb and checks the status codes. With Docker available it
+  also starts an OTel Collector and checks the exported telemetry with
+  `scripts/smoke-check-telemetry.py`: span names and status, database spans
+  nested under requests, and the HTTP metrics. Without Docker that check is
+  skipped and reported as `SKIP`. It uses the aliases in the supplied registry and downloads addon
 manifests and modules through the normal CLI flow. Run it from the
 **Ecosystem smoke test** workflow in GitHub Actions to use the published
 registry. The checks do not require credentials for external services.
