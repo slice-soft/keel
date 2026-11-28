@@ -11,6 +11,9 @@ import (
 // Uninstall reverses the installation steps defined in the manifest and removes
 // the addon entry from keel.toml.
 func Uninstall(m *Manifest) error {
+	if err := unwirePanelRegistrations(m); err != nil {
+		fmt.Printf("  ⚠  could not remove DevPanel registration: %v\n", err)
+	}
 	for i := len(m.Steps) - 1; i >= 0; i-- {
 		s := m.Steps[i]
 		switch s.Type {
@@ -108,11 +111,23 @@ func unstepMainCode(s Step) error {
 		if !strings.Contains(content, s.Guard) {
 			return content
 		}
+		// Every line of the step goes, not only the guard line: a step such as
+		// "x := setupX(...)\n_ = x" would otherwise leave "_ = x" behind,
+		// which does not compile once x is gone.
+		stepLines := map[string]bool{}
+		for _, line := range strings.Split(s.Code, "\n") {
+			if trimmed := strings.TrimSpace(line); trimmed != "" {
+				stepLines[trimmed] = true
+			}
+		}
 		lines := strings.Split(content, "\n")
 		var result []string
 		for _, line := range lines {
 			if strings.Contains(line, s.Guard) {
 				fmt.Printf("  → removed %q wiring from cmd/main.go\n", s.Guard)
+				continue
+			}
+			if stepLines[strings.TrimSpace(line)] {
 				continue
 			}
 			result = append(result, line)

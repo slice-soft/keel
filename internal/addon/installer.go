@@ -42,6 +42,10 @@ func Install(m *Manifest) error {
 		fmt.Printf("  ⚠  could not update keel.toml: %v\n", err)
 	}
 
+	if err := wirePanelRegistrations(m); err != nil {
+		fmt.Printf("  ⚠  could not register with DevPanel: %v\n", err)
+	}
+
 	for _, step := range notes {
 		if err := stepNote(step); err != nil {
 			return fmt.Errorf("step %q failed: %w", step.Type, err)
