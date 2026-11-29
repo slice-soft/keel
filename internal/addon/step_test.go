@@ -131,6 +131,10 @@ func TestFetchManifest(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		stubHTTPTransport(t, func(req *http.Request) (*http.Response, error) {
+			// An addon with no GitHub release: the manifest comes from main.
+			if strings.HasSuffix(req.URL.Path, "/releases/latest") {
+				return &http.Response{StatusCode: http.StatusNotFound, Body: ioNopCloser("{}"), Header: make(http.Header)}, nil
+			}
 			want := "https://raw.githubusercontent.com/acme/addon/main/keel-addon.json"
 			if req.URL.String() != want {
 				t.Fatalf("unexpected URL: %s", req.URL.String())
