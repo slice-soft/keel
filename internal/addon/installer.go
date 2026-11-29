@@ -11,6 +11,7 @@ import (
 
 	"github.com/slice-soft/keel/internal/gomod"
 	"github.com/slice-soft/keel/internal/keeltoml"
+	"github.com/slice-soft/keel/internal/maingo"
 )
 
 var execCommand = exec.Command
@@ -384,7 +385,7 @@ func addMainLineBeforeMarkersIfFound(content, line string, markers []string) (st
 	for _, marker := range markers {
 		idx := strings.Index(content, marker)
 		if idx != -1 {
-			return content[:idx] + line + "\n\n" + content[idx:], true
+			return maingo.InsertBefore(content, idx, line), true
 		}
 	}
 	return content, false
