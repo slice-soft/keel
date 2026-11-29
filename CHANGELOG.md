@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.1](https://github.com/slice-soft/keel/compare/v1.26.0...v1.26.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **add:** install the release the manifest was read from ([#69](https://github.com/slice-soft/keel/issues/69)) ([95b6e50](https://github.com/slice-soft/keel/commit/95b6e505249d97ca66fa1ed1b19b8a2851656057))
+
 ## [1.26.0](https://github.com/slice-soft/keel/compare/v1.25.0...v1.26.0) (2026-11-29)
 
 
