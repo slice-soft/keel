@@ -93,6 +93,11 @@ func runDoctor(_ *cobra.Command, _ []string) error {
 	// 5. GORM-backed modules must ship the DDL that provisions their table.
 	checkGormSchemas(&hasErrors)
 
+	// 6. replace directives to local paths only build on this machine.
+	if goModData, err := readGoModFn(); err == nil {
+		checkLocalReplaces(string(goModData), &hasWarnings)
+	}
+
 	checkCompileReadiness(&hasErrors, &hasWarnings)
 
 	printSummary(hasErrors, hasWarnings)

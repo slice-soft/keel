@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	generator "github.com/slice-soft/keel/internal/generator/generate"
+	"github.com/slice-soft/keel/internal/maingo"
 )
 
 type moduleDatabaseNeeds struct {
@@ -261,7 +262,7 @@ func addMainLineBeforeMarkersIfFound(content, line string, markers []string) (st
 	for _, marker := range markers {
 		idx := strings.Index(content, marker)
 		if idx != -1 {
-			return content[:idx] + line + "\n\n" + content[idx:], true
+			return maingo.InsertBefore(content, idx, line), true
 		}
 	}
 	return content, false

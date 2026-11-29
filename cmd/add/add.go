@@ -2,10 +2,11 @@ package add
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/slice-soft/keel/internal/project"
 
 	"github.com/slice-soft/keel/internal/addon"
 	"github.com/spf13/cobra"
@@ -188,13 +189,7 @@ func handleDependencies(deps []string, reg *addon.Registry, policy promptPolicy)
 }
 
 func validateKeelProject() error {
-	required := []string{"go.mod", "cmd/main.go", "internal"}
-	for _, path := range required {
-		if _, err := os.Stat(path); err != nil {
-			return errors.New(invalidProjectMessage)
-		}
-	}
-	return nil
+	return project.Validate("keel add")
 }
 
 // resolveRepo maps an alias or full repo path to a module path + whether it's official.
