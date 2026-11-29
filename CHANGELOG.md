@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.0](https://github.com/slice-soft/keel/compare/v1.25.0...v1.26.0) (2026-11-29)
+
+
+### Features
+
+* projects without internal/, grouped main.go calls, generate help, doctor replace check ([#67](https://github.com/slice-soft/keel/issues/67)) ([a7313e4](https://github.com/slice-soft/keel/commit/a7313e4cec860a6e0cb9a2808b2e82b58d783ae8))
+
 ## [1.25.0](https://github.com/slice-soft/keel/compare/v1.24.0...v1.25.0) (2026-11-28)
 
 
