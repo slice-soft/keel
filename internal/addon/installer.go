@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/slice-soft/keel/internal/gomod"
 	"github.com/slice-soft/keel/internal/keeltoml"
@@ -15,6 +16,12 @@ import (
 )
 
 var execCommand = exec.Command
+
+var (
+	sleepFn         = time.Sleep
+	goGetAttempts   = 4
+	goGetRetryDelay = 20 * time.Second
+)
 var envPlaceholderPattern = regexp.MustCompile(`\{\{\s*([A-Z0-9_]+)\s*\}\}`)
 
 // Install executes all steps defined in the manifest inside the current Keel project.
@@ -27,6 +34,7 @@ func Install(m *Manifest) error {
 			notes = append(notes, step)
 			continue
 		}
+		step = pinGoGet(step, m)
 		if err := runStep(step, m.Name); err != nil {
 			fmt.Printf("  ⚠  reverting changes\n")
 			snap.restore()
@@ -135,12 +143,29 @@ func stepGoGet(s Step) error {
 	before, _ := os.ReadFile("go.mod")
 
 	target := resolveGoGetTarget(pkg)
-	fmt.Printf("  → go get %s\n", target)
-	cmd := execCommand("go", "get", target)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return err
+	pinned := !strings.HasSuffix(target, "@latest")
+	attempts := 1
+	if pinned {
+		// A release is visible on GitHub minutes before the Go proxy serves it.
+		attempts = goGetAttempts
+	}
+	for i := 1; ; i++ {
+		fmt.Printf("  → go get %s\n", target)
+		cmd := execCommand("go", "get", target)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		err := cmd.Run()
+		if err == nil {
+			break
+		}
+		if i >= attempts {
+			if pinned {
+				return fmt.Errorf("go get %s failed: %w — a release just published can take a few minutes to reach the Go proxy; retry keel add shortly", target, err)
+			}
+			return err
+		}
+		fmt.Printf("  ⚠  %s is not available yet; retrying in %s (%d/%d)\n", target, goGetRetryDelay, i, attempts-1)
+		sleepFn(goGetRetryDelay)
 	}
 
 	printGoModChurnSummary(before)
@@ -204,6 +229,18 @@ func pluralSuffix(n int, singular, plural string) string {
 		return singular
 	}
 	return plural
+}
+
+// pinGoGet makes a go_get of the addon's own module install the release its
+// manifest was read from, instead of whatever @latest resolves to.
+func pinGoGet(s Step, m *Manifest) Step {
+	if s.Type != "go_get" || m.Release == "" || m.Repo == "" || strings.Contains(s.Package, "@") {
+		return s
+	}
+	if s.Package == m.Repo || strings.HasPrefix(s.Package, m.Repo+"/") {
+		s.Package += "@" + m.Release
+	}
+	return s
 }
 
 func resolveGoGetTarget(pkg string) string {
