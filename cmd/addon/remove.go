@@ -2,10 +2,11 @@ package addon
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/slice-soft/keel/internal/project"
 
 	"github.com/slice-soft/keel/internal/addon"
 	"github.com/slice-soft/keel/internal/keeltoml"
@@ -88,11 +89,5 @@ func findAddon(kt *keeltoml.KeelToml, id string) (keeltoml.AddonEntry, bool) {
 }
 
 func validateKeelProject() error {
-	required := []string{"go.mod", "cmd/main.go", "internal"}
-	for _, path := range required {
-		if _, err := os.Stat(path); err != nil {
-			return errors.New("keel addon must be executed inside a Keel project")
-		}
-	}
-	return nil
+	return project.Validate("keel addon")
 }
