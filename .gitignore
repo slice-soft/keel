@@ -44,3 +44,4 @@ tmp/
 # Local config
 .env.local
 *.local
+__pycache__/

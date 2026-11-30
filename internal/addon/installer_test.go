@@ -1,6 +1,7 @@
 package addon
 
 import (
+	"go/format"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -843,4 +844,85 @@ func TestAddMainLine(t *testing.T) {
 			t.Fatalf("expected unchanged content when marker is missing")
 		}
 	})
+}
+
+const sampleGeneratedMain = `package main
+
+import (
+	"github.com/slice-soft/ss-keel-core/config"
+	"github.com/slice-soft/ss-keel-core/core"
+	"github.com/slice-soft/ss-keel-core/logger"
+)
+
+func main() {
+	appConfig := config.MustLoadConfig[core.KConfig]()
+	appLogger := logger.NewLogger(appConfig.Env == "production")
+	app := core.New(appConfig)
+
+	jwtProvider := setupJWT(app, appLogger)
+	oauthManager := setupOAuth(app, jwtProvider, appLogger)
+	_ = oauthManager
+
+	// Register your modules here:
+	app.Use(starter.NewModule(appLogger))
+
+	if err := app.Listen(); err != nil {
+		appLogger.Error("failed to start app: %v", err)
+	}
+}
+`
+
+// Fiber runs a global middleware only for routes registered after it. OAuth
+// registers its routes inside setupOAuth, so a tracing or request-log
+// middleware installed below it never saw the login and callback requests.
+func TestStepMainCode_AfterAppGoesAheadOfOtherSetups(t *testing.T) {
+	root := t.TempDir()
+	withWorkingDir(t, root)
+	writeMainFile(t, root, sampleGeneratedMain)
+
+	panelStep := Step{Anchor: "before_modules", AfterApp: true, Guard: "setupDevPanel(", Code: "panel := setupDevPanel(app)\ndefer panel.Shutdown()"}
+	otelStep := Step{Anchor: "before_modules", AfterApp: true, Guard: "setupOtel(", Code: "otelProvider := setupOtel(app, appLogger)\n_ = otelProvider"}
+	for _, s := range []Step{panelStep, otelStep, otelStep} {
+		if err := stepMainCode(s); err != nil {
+			t.Fatalf("stepMainCode: %v", err)
+		}
+	}
+
+	body, err := os.ReadFile(filepath.Join(root, "cmd", "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(body)
+	app := strings.Index(text, "app := core.New(appConfig)")
+	otel := strings.Index(text, "otelProvider := setupOtel(app, appLogger)")
+	panel := strings.Index(text, "panel := setupDevPanel(app)")
+	oauth := strings.Index(text, "setupOAuth(")
+	if !(app < otel && app < panel && otel < oauth && panel < oauth) {
+		t.Fatalf("global middlewares must be set up before setupOAuth registers routes:\n%s", text)
+	}
+	if strings.Count(text, "setupOtel(") != 1 {
+		t.Fatalf("guard did not prevent a second insertion:\n%s", text)
+	}
+	if _, err := format.Source(body); err != nil {
+		t.Fatalf("main.go no longer parses: %v\n%s", err, text)
+	}
+	if !strings.Contains(text, "app := core.New(appConfig)\n\n\totelProvider") {
+		t.Fatalf("expected a blank line after the app declaration:\n%s", text)
+	}
+}
+
+func TestStepMainCode_AfterAppFallsBackToAnchor(t *testing.T) {
+	root := t.TempDir()
+	withWorkingDir(t, root)
+	writeMainFile(t, root, sampleMainWithModules)
+
+	step := Step{Anchor: "before_modules", AfterApp: true, Guard: "setupOtel(", Code: "otelProvider := setupOtel(app, appLogger)"}
+	if err := stepMainCode(step); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := os.ReadFile(filepath.Join(root, "cmd", "main.go"))
+	text := string(body)
+	if i := strings.Index(text, "setupOtel("); i < 0 || i > strings.Index(text, "// Register your modules here:") {
+		t.Fatalf("expected the anchor fallback without an app declaration:\n%s", text)
+	}
 }
