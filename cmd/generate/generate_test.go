@@ -1101,3 +1101,38 @@ func TestGenerateModuleWithMongoWritesNoSchema(t *testing.T) {
 		t.Fatal("did not expect a db/schema directory for a Mongo module")
 	}
 }
+
+func TestGenerateSchedulerUsesCronWhenInstalled(t *testing.T) {
+	root := t.TempDir()
+	oldWD, _ := os.Getwd()
+	defer func() { _ = os.Chdir(oldWD) }()
+	seedProject(t, root)
+	if err := os.Chdir(root); err != nil {
+		t.Fatal(err)
+	}
+	mainPath := filepath.Join(root, "cmd", "main.go")
+	src := strings.Replace(mustRead(t, mainPath), "\tlog.Fatal(app.Listen())", "\tcronScheduler := setupCron(app, appLogger)\n\n\tlog.Fatal(app.Listen())", 1)
+	if !strings.Contains(src, "cronScheduler := setupCron(") {
+		src = strings.Replace(src, "if err := app.Listen()", "cronScheduler := setupCron(app, appLogger)\n\tif err := app.Listen()", 1)
+	}
+	if err := os.WriteFile(mainPath, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 0; i < 2; i++ { // the second run must not duplicate the registration
+		if err := execute("sch", "nightly-jobs", Options{}); err != nil && i == 0 {
+			t.Fatalf("generate scheduler failed: %v", err)
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "internal", "scheduler", "in_memory_scheduler.go")); !os.IsNotExist(err) {
+		t.Fatalf("in_memory_scheduler.go must not be generated when cron is installed (stat err %v)", err)
+	}
+	main := mustRead(t, mainPath)
+	if strings.Contains(main, "NewInMemoryScheduler") || strings.Contains(main, "generatedScheduler") {
+		t.Fatalf("main.go wires the in-memory scheduler next to cron:\n%s", main)
+	}
+	if strings.Count(main, "scheduler.RegisterNightlyJobsJobs(cronScheduler, appLogger)") != 1 {
+		t.Fatalf("expected one registration with cronScheduler:\n%s", main)
+	}
+}

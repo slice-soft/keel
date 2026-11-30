@@ -123,6 +123,11 @@ run_generators() {
   cd dr-generators || return
   "$cli" add gorm --yes || return
   "$cli" add mongo --yes || return
+  local with_cron=false
+  if has_addon cron; then
+    "$cli" add cron --yes || return
+    with_cron=true
+  fi
   for spec in "module users" "module orders --gorm" "module posts --mongo" \
     "module jobs --transactional" "module pay --transactional --gorm" \
     "controller users/profile" "service users/billing" \
@@ -132,6 +137,11 @@ run_generators() {
     # shellcheck disable=SC2086
     "$cli" generate $spec || { echo "keel generate $spec failed" >&2; return 1; }
   done
+  if [[ $with_cron == true ]]; then
+    grep -qF "scheduler.RegisterCleanupJobs(cronScheduler, appLogger)" cmd/main.go &&
+      ! grep -q "NewInMemoryScheduler" cmd/main.go ||
+      { echo "keel generate scheduler did not register the job with cronScheduler" >&2; cat cmd/main.go >&2; return 1; }
+  fi
   go mod tidy || return
   local unformatted
   unformatted=$(gofmt -l .)

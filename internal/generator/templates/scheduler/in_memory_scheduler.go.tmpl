@@ -7,7 +7,9 @@ import (
 	"github.com/slice-soft/ss-keel-core/contracts"
 )
 
-// InMemoryScheduler is a minimal scheduler implementation used by generated projects.
+// InMemoryScheduler records jobs but never runs them: Start and Stop do
+// nothing. It keeps a generated project compiling until a real scheduler is
+// installed — keel add cron wires ss-keel-cron, which runs them on schedule.
 type InMemoryScheduler struct {
 	mu   sync.Mutex
 	jobs []contracts.Job

@@ -111,6 +111,18 @@ func ensureInlineStandaloneControllerRegisteredInMain(componentName string) erro
 	})
 }
 
+// cronSchedulerDecl is what keel add cron writes to cmd/main.go.
+const cronSchedulerDecl = "cronScheduler := setupCron("
+
+// cronInstalled reports whether cmd/main.go wires the ss-keel-cron scheduler.
+func cronInstalled() bool {
+	body, err := os.ReadFile("cmd/main.go")
+	return err == nil && strings.Contains(string(body), cronSchedulerDecl)
+}
+
+// ensureSchedulerRegisteredInMain registers the generated jobs with the cron
+// scheduler when ss-keel-cron is installed. Otherwise it wires the generated
+// InMemoryScheduler, which only records jobs and never runs them.
 func ensureSchedulerRegisteredInMain(componentName string) error {
 	modulePath := generator.ReadModuleName()
 	if modulePath == "" {
@@ -119,22 +131,32 @@ func ensureSchedulerRegisteredInMain(componentName string) error {
 
 	data := generator.NewData(componentName)
 	importPath := fmt.Sprintf("\"%s/internal/scheduler\"", modulePath)
+	target := "generatedScheduler"
+	withCron := cronInstalled()
+	if withCron {
+		target = "cronScheduler"
+	}
 	setupLine := "\tgeneratedScheduler := scheduler.NewInMemoryScheduler()\n\tapp.RegisterScheduler(generatedScheduler)"
-	registerLine := fmt.Sprintf("\tif err := scheduler.Register%sJobs(generatedScheduler, appLogger); err != nil {\n\t\tappLogger.Error(\"failed to register %s jobs: %%v\", err)\n\t}", data.PascalName, data.KebabName)
+	registerCall := fmt.Sprintf("scheduler.Register%sJobs(", data.PascalName)
+	registerLine := fmt.Sprintf("\tif err := %s%s, appLogger); err != nil {\n\t\tappLogger.Error(\"failed to register %s jobs: %%v\", err)\n\t}", registerCall, target, data.KebabName)
 
-	return updateMainGo(func(content string) string {
+	err := updateMainGo(func(content string) string {
 		content = ensureAppLoggerBootstrap(content)
 		if !strings.Contains(content, importPath) {
 			content = addImport(content, importPath)
 		}
-		if !strings.Contains(content, "generatedScheduler := scheduler.NewInMemoryScheduler()") {
+		if !withCron && !strings.Contains(content, "generatedScheduler := scheduler.NewInMemoryScheduler()") {
 			content = addMainLine(content, setupLine)
 		}
-		if !strings.Contains(content, fmt.Sprintf("scheduler.Register%sJobs(generatedScheduler)", data.PascalName)) {
+		if !strings.Contains(content, registerCall) {
 			content = addMainLine(content, registerLine)
 		}
 		return content
 	})
+	if err == nil && !withCron {
+		fmt.Println("  ⚠  InMemoryScheduler records jobs but never runs them. To run them on schedule: keel add cron, then keel generate scheduler again or pass cronScheduler to scheduler.Register" + data.PascalName + "Jobs")
+	}
+	return err
 }
 
 func ensureCheckerRegisteredInMain(componentName string) error {
