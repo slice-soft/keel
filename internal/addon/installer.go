@@ -346,7 +346,13 @@ func stepMainCode(s Step) error {
 			}
 		}
 		fmt.Printf("  → wired %s into cmd/main.go\n", s.Guard)
-		return addMainLineWithAnchor(content, "\t"+strings.ReplaceAll(s.Code, "\n", "\n\t"), s.Anchor)
+		code := "\t" + strings.ReplaceAll(s.Code, "\n", "\n\t")
+		if s.AfterApp {
+			if updated, ok := addMainLineAfterApp(content, code); ok {
+				return updated
+			}
+		}
+		return addMainLineWithAnchor(content, code, s.Anchor)
 	})
 }
 
@@ -409,6 +415,22 @@ func addMainLineWithAnchor(content, line, anchor string) string {
 	default:
 		return addMainLine(content, line)
 	}
+}
+
+var appDeclaration = regexp.MustCompile(`(?m)^\s*app\s*:=\s*core\.New\(.*\)[ \t]*\n`)
+
+// addMainLineAfterApp inserts line right after the `app := core.New(...)`
+// declaration. It reports false when main.go has no such line.
+func addMainLineAfterApp(content, line string) (string, bool) {
+	loc := appDeclaration.FindStringIndex(content)
+	if loc == nil {
+		return content, false
+	}
+	before, after := content[:loc[1]], content[loc[1]:]
+	if !strings.HasPrefix(after, "\n") {
+		after = "\n" + after
+	}
+	return before + "\n" + line + "\n" + after, true
 }
 
 func addMainLineBeforeMarkers(content, line string, markers []string) string {

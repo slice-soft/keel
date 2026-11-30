@@ -6,6 +6,7 @@ on:
       - ".github/workflows/ecosystem-smoke.yml"
       - "scripts/smoke-ecosystem.sh"
       - "scripts/smoke-check-telemetry.py"
+      - "scripts/testdata/**"
       - "internal/generator/templates/**"
   workflow_dispatch:
   schedule:

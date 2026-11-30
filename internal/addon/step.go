@@ -67,6 +67,12 @@ type Step struct {
 	// substring with Code before falling back to insertion.
 	Replace string `json:"replace,omitempty"`
 	Code    string `json:"code,omitempty"`
+	// AfterApp inserts Code right after `app := core.New(...)`, ahead of every
+	// other setup. Addons that install a global Fiber middleware need it:
+	// Fiber runs a middleware only for routes registered after it, so a
+	// setup placed below another addon's routes (OAuth login, for example)
+	// never sees them. CLIs that predate the field ignore it and use Anchor.
+	AfterApp bool `json:"after_app,omitempty"`
 
 	// create_provider_file creates a dedicated setup file with an initializer
 	// function, keeping cmd/main.go clean. Guard checks the file before creating.
