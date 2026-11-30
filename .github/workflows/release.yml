@@ -19,5 +19,7 @@ jobs:
     uses: slice-soft/ss-pipeline/.github/workflows/release-cli.yml@v0
     with:
       tag_name: ${{ needs.release.outputs.tag_name }}
-      go-version: "1.25"
+      # The CLI binary is built with the latest Go release (security fixes);
+      # go.mod keeps the 1.26 minimum for go install users.
+      go-version: "stable"
     secrets: inherit
