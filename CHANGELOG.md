@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/slice-soft/keel/compare/v1.26.1...v1.27.0) (2026-11-30)
+
+
+### Features
+
+* require Go 1.26; new projects target Go 1.26 ([#71](https://github.com/slice-soft/keel/issues/71)) ([9c5cfb5](https://github.com/slice-soft/keel/commit/9c5cfb5a4e8b1ef983b427dfe42962fd12927450))
+
 ## [1.26.1](https://github.com/slice-soft/keel/compare/v1.26.0...v1.26.1) (2026-11-29)
 
 
