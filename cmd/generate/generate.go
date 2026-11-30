@@ -512,6 +512,10 @@ func buildSchedulerFiles(componentName, baseDir string) []genFile {
 		{template: "templates/scheduler/scheduler_test.go.tmpl", dest: filepath.Join(baseDir, data.SnakeName+"_scheduler_test.go"), data: data},
 	}
 
+	if cronInstalled() {
+		return files // jobs go to cronScheduler; no in-memory runtime needed
+	}
+
 	runtimePath := filepath.Join(baseDir, "in_memory_scheduler.go")
 	if !generator.FileExists(runtimePath) {
 		files = append(files, genFile{
