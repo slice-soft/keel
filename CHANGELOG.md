@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.28.0](https://github.com/slice-soft/keel/compare/v1.27.0...v1.28.0) (2026-11-30)
+
+
+### Features
+
+* keel generate scheduler registers jobs with ss-keel-cron when installed ([#74](https://github.com/slice-soft/keel/issues/74)) ([2ba3f92](https://github.com/slice-soft/keel/commit/2ba3f92adc4352878c406ef2979e6b33f63216dc))
+* main_code after_app places global middlewares ahead of other setups; services smoke test ([#73](https://github.com/slice-soft/keel/issues/73)) ([194cb35](https://github.com/slice-soft/keel/commit/194cb35c3233587bd1bde40608fadda4fa4202ac))
+
 ## [1.27.0](https://github.com/slice-soft/keel/compare/v1.26.1...v1.27.0) (2026-11-30)
 
 
