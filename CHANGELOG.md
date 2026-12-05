@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.28.1](https://github.com/slice-soft/keel/compare/v1.28.0...v1.28.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **add:** refresh a stale registry for unknown aliases; smoke dr-mail ([#76](https://github.com/slice-soft/keel/issues/76)) ([b831da5](https://github.com/slice-soft/keel/commit/b831da530b8a1cd76317cf92c13f0cf4226fd930))
+* **add:** refresh the registry when an alias is missing from the cached copy ([b831da5](https://github.com/slice-soft/keel/commit/b831da530b8a1cd76317cf92c13f0cf4226fd930))
+
 ## [1.28.0](https://github.com/slice-soft/keel/compare/v1.27.0...v1.28.0) (2026-11-30)
 
 
