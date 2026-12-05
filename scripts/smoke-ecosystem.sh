@@ -11,9 +11,10 @@ workspace=$(mktemp -d)
 collector=keel-smoke-otelcol-$$
 mongo_ctr=keel-smoke-mongo-$$
 redis_ctr=keel-smoke-redis-$$
+mailpit_ctr=keel-smoke-mailpit-$$
 cleanup() {
   if [[ -n ${app_pid:-} ]]; then kill "$app_pid" 2>/dev/null || true; fi
-  docker rm -f "$collector" "$mongo_ctr" "$redis_ctr" >/dev/null 2>&1 || true
+  docker rm -f "$collector" "$mongo_ctr" "$redis_ctr" "$mailpit_ctr" >/dev/null 2>&1 || true
   rm -rf -- "$workspace"
 }
 trap cleanup EXIT
@@ -449,6 +450,115 @@ PY
     --resource posts --db-system mongodb --db-system redis --http-client "/oauth/token" --http-client "/api/v4/user"
 }
 
+# ss-keel-mail over SMTP against Mailpit, with DevPanel and OTel installed
+# first so keel add registers the mailer with the panel. The scaffold wires
+# the mailer without using it, so a probe module (scripts/testdata/mailprobe)
+# sends one message through contracts.Mailer. Checks: the message reached
+# Mailpit with its sender, subject and attachment, the result ID is its
+# Message-ID, the span "mail send" nests under the request, and neither the
+# log nor the span carries the recipient address.
+run_mail() {
+  local port smtp_port api_port otlp_port out id
+  trap 'if [[ -n ${app_pid:-} ]]; then kill "$app_pid" 2>/dev/null; fi; docker rm -f "$collector" "$mailpit_ctr" >/dev/null 2>&1 || true' EXIT
+  if ! docker_ready; then
+    echo "SKIP dr-mail-runtime: Docker is not available"
+    return 0
+  fi
+  cd "$workspace" || return
+  "$cli" new dr-mail-runtime --yes || return
+  cd dr-mail-runtime || return
+  local addon
+  for addon in devpanel otel mail; do
+    "$cli" add "$addon" --yes || return
+  done
+  grep -qF 'mailer := setupMail(app, appLogger)' cmd/main.go || { echo "keel add mail did not wire setupMail" >&2; cat cmd/main.go >&2; return 1; }
+  grep -qF 'mailer.RegisterWithPanel(panel)' cmd/main.go || { echo "keel add mail did not register mailer with DevPanel" >&2; cat cmd/main.go >&2; return 1; }
+  grep -q '^mail.smtp.host=' application.properties || { echo "mail properties missing" >&2; return 1; }
+
+  local module
+  module=$(awk '/^module /{print $2}' go.mod)
+  mkdir -p internal/modules/mailprobe
+  cp "$cli_dir/scripts/testdata/mailprobe/mailprobe.go" internal/modules/mailprobe/ || return
+  python3 - "$module" <<'PY' || return
+import sys
+path = "cmd/main.go"
+src = open(path).read()
+src = src.replace("import (\n", f'import (\n\t"{sys.argv[1]}/internal/modules/mailprobe"\n', 1)
+anchor = "// Register your modules here:\n"
+assert anchor in src, "main.go has no module anchor"
+src = src.replace(anchor, anchor + "\tapp.Use(mailprobe.NewModule(mailer))\n", 1)
+open(path, "w").write(src)
+PY
+  gofmt -w cmd/main.go || return
+  "$cli" doctor || return
+  CGO_ENABLED=0 go build -o app ./cmd || return
+  go vet ./... || return
+
+  smtp_port=$(free_port)
+  api_port=$(free_port)
+  docker run -d --name "$mailpit_ctr" -p "127.0.0.1:$smtp_port:1025" -p "127.0.0.1:$api_port:8025" axllent/mailpit >/dev/null || return
+  out="$workspace/mail-otel-out"
+  start_collector "$out" || return
+  for _ in $(seq 1 30); do curl -s -o /dev/null "http://127.0.0.1:$api_port/api/v1/messages" && break; sleep 0.5; done
+
+  port=$(free_port)
+  base_url="http://127.0.0.1:$port"
+  PORT=$port SMTP_HOST=127.0.0.1 SMTP_PORT=$smtp_port SMTP_TLS=none \
+    MAIL_FROM="Keel Smoke <smoke@keel.dev>" \
+    OTEL_ENABLED=true OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:$otlp_port" \
+    ./app > app.log 2>&1 &
+  app_pid=$!
+  for _ in $(seq 1 30); do curl -s -o /dev/null "$base_url/health" && break; sleep 0.5; done
+
+  echo "== send through SMTP"
+  expect_status 200 POST /probe/mail || return
+  id=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' "$workspace/last-body") || return
+  [[ $id == "<"*"@keel.dev>" ]] || { echo "unexpected message id: $id" >&2; return 1; }
+
+  echo "== mailpit inbox"
+  curl -s -o "$workspace/last-body" "http://127.0.0.1:$api_port/api/v1/messages" || return
+  expect_json 'b["total"] == 1 and b["messages"][0]["Subject"] == "keel smoke" and b["messages"][0]["From"]["Name"] == "Keel Smoke" and b["messages"][0]["From"]["Address"] == "smoke@keel.dev" and b["messages"][0]["To"][0]["Address"] == "smoke@example.com" and b["messages"][0]["Attachments"] == 1 and "<" + b["messages"][0]["MessageID"] + ">" == "'"$id"'"' || return
+
+  echo "== devpanel"
+  expect_status 200 GET /keel/panel/addons || return
+  grep -qF 'href="/keel/panel/addons/mail"' "$workspace/last-body" || { echo "DevPanel does not list mail" >&2; return 1; }
+
+  kill -TERM "$app_pid"
+  local status=0
+  wait "$app_pid" || status=$?
+  app_pid=
+  if (( status != 0 )); then
+    echo "app exited with $status on SIGTERM" >&2
+    cat app.log >&2
+    return 1
+  fi
+  if grep -qF 'smoke@example.com' app.log; then echo "the recipient address is in the log" >&2; return 1; fi
+  sleep 3 # collector batch timeout
+  python3 - "$out/traces.jsonl" <<'PY' || return
+import json, sys
+spans = []
+for line in open(sys.argv[1], encoding="utf-8"):
+    for rs in json.loads(line).get("resourceSpans", []):
+        for ss in rs.get("scopeSpans", []):
+            spans.extend(ss.get("spans", []))
+by_id = {s["spanId"]: s for s in spans}
+attrs = lambda s: {a["key"]: next(iter(a["value"].values())) for a in s.get("attributes", [])}
+mail = [s for s in spans if s["name"] == "mail send"]
+if len(mail) != 1:
+    sys.exit(f"want 1 'mail send' span, got {len(mail)}: {sorted({s['name'] for s in spans})}")
+m = mail[0]
+a = attrs(m)
+if a.get("mail.provider") != "smtp" or str(a.get("mail.recipients.count")) != "1" or not a.get("mail.message_id"):
+    sys.exit(f"mail span attributes: {a}")
+if any("smoke@example.com" in str(v) for v in a.values()):
+    sys.exit("the recipient address is in the mail span")
+parent = by_id.get(m.get("parentSpanId", ""))
+if not parent or parent["name"] != "POST /probe/mail":
+    sys.exit(f"mail span parent: {parent and parent['name']}")
+print(f"telemetry: mail span under {parent['name']}, attrs {sorted(a)}")
+PY
+}
+
 run_check() {
   local name=$1 fn=$2
   selected "$name" || return 0
@@ -471,6 +581,10 @@ fi
 
 if has_addon mongo && has_addon redis && has_addon oauth && has_addon devpanel && has_addon otel; then
   run_check dr-services run_services
+fi
+
+if has_addon mail && has_addon devpanel && has_addon otel; then
+  run_check dr-mail-runtime run_mail
 fi
 
 if (( ${#failed[@]} )); then
