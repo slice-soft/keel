@@ -73,6 +73,15 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	}
 
 	repo, isOfficial := resolveRepo(target, reg)
+	if !isOfficial && !forceRefresh && !strings.Contains(target, "/") {
+		// The registry is cached for an hour, so an addon published since
+		// then is missing from the cached copy. Check the live registry once
+		// before treating the alias as a community repo.
+		if fresh, err := fetchRegistryFn(true); err == nil {
+			reg = fresh
+			repo, isOfficial = resolveRepo(target, reg)
+		}
+	}
 	policy := currentPromptPolicy()
 
 	if !isOfficial {

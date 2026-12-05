@@ -460,3 +460,56 @@ func TestHandleDependencies_NonInteractiveAcceptsDefaultYes(t *testing.T) {
 		t.Fatalf("expected dependency auto-install in non-interactive mode, got manifest=%d install=%d", fetchManifestCalls, installCalls)
 	}
 }
+
+// A registry cached before an addon was published must not hide it: an alias
+// missing from the cached copy triggers one refresh before giving up.
+func TestRunAddRefreshesStaleRegistryForUnknownAlias(t *testing.T) {
+	resetAddDeps(t)
+	setupKeelProject(t)
+
+	var refreshes []bool
+	fetchRegistryFn = func(refresh bool) (*addon.Registry, error) {
+		refreshes = append(refreshes, refresh)
+		entries := []addon.RegistryEntry{{Alias: "gorm", Repo: "github.com/slice-soft/ss-keel-gorm"}}
+		if refresh {
+			entries = append(entries, addon.RegistryEntry{Alias: "mail", Repo: "github.com/slice-soft/ss-keel-mail"})
+		}
+		return &addon.Registry{Addons: entries}, nil
+	}
+	var fetched string
+	fetchManifestFn = func(repo string) (*addon.Manifest, error) {
+		fetched = repo
+		return &addon.Manifest{Name: "mail"}, nil
+	}
+	installAddonFn = func(*addon.Manifest) error { return nil }
+
+	if err := runAdd(nil, []string{"mail"}); err != nil {
+		t.Fatalf("runAdd returned error: %v", err)
+	}
+	if len(refreshes) != 2 || refreshes[0] || !refreshes[1] {
+		t.Fatalf("registry fetches (refresh flags) = %v, want [false true]", refreshes)
+	}
+	if fetched != "github.com/slice-soft/ss-keel-mail" {
+		t.Fatalf("manifest fetched for %q, want the official mail repo", fetched)
+	}
+}
+
+func TestRunAddKnownAliasDoesNotRefresh(t *testing.T) {
+	resetAddDeps(t)
+	setupKeelProject(t)
+
+	calls := 0
+	fetchRegistryFn = func(refresh bool) (*addon.Registry, error) {
+		calls++
+		return &addon.Registry{Addons: []addon.RegistryEntry{{Alias: "gorm", Repo: "github.com/slice-soft/ss-keel-gorm"}}}, nil
+	}
+	fetchManifestFn = func(string) (*addon.Manifest, error) { return &addon.Manifest{Name: "gorm"}, nil }
+	installAddonFn = func(*addon.Manifest) error { return nil }
+
+	if err := runAdd(nil, []string{"gorm"}); err != nil {
+		t.Fatalf("runAdd returned error: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("registry fetched %d times for a cached alias, want 1", calls)
+	}
+}
