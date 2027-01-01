@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.3](https://github.com/slice-soft/keel/compare/v1.28.2...v1.28.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **new:** use Air's entrypoint instead of the deprecated build.bin ([#84](https://github.com/slice-soft/keel/issues/84)) ([94237c9](https://github.com/slice-soft/keel/commit/94237c9c44cfbe2093e92d40d573aca37bfd69b3))
+
 ## [1.28.2](https://github.com/slice-soft/keel/compare/v1.28.1...v1.28.2) (2027-01-01)
 
 
