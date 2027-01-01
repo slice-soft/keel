@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.2](https://github.com/slice-soft/keel/compare/v1.28.1...v1.28.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **add:** retry transient GitHub download failures; rewrite README ([#80](https://github.com/slice-soft/keel/issues/80)) ([278f4d8](https://github.com/slice-soft/keel/commit/278f4d81cb74faecdd7632108e9c8f0484d95e94))
+
 ## [1.28.1](https://github.com/slice-soft/keel/compare/v1.28.0...v1.28.1) (2026-12-05)
 
 
