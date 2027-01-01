@@ -68,168 +68,72 @@ func TestPromptYesNo(t *testing.T) {
 	})
 }
 
-func TestConfirmOrEditModulePath(t *testing.T) {
-	t.Run("uses preview path", func(t *testing.T) {
-		stubPromptInputs(t, "y\n")
-		got, err := confirmOrEditModulePath("github.com/acme/demo", false)
-		if err != nil {
-			t.Fatalf("confirmOrEditModulePath returned error: %v", err)
-		}
-		if got != "github.com/acme/demo" {
-			t.Fatalf("expected preview path, got %q", got)
-		}
-	})
-
-	t.Run("edits module path", func(t *testing.T) {
-		stubPromptInputs(t, "n\n", "code.example.com/acme/demo\n")
-		got, err := confirmOrEditModulePath("github.com/acme/demo", false)
-		if err != nil {
-			t.Fatalf("confirmOrEditModulePath returned error: %v", err)
-		}
-		if got != "code.example.com/acme/demo" {
-			t.Fatalf("expected edited path, got %q", got)
-		}
-	})
-}
-
-func TestPromptModulePath(t *testing.T) {
-	t.Run("github", func(t *testing.T) {
-		stubPromptInputs(t, "1\n", "slice-soft\n", "y\n")
-		got, err := promptModulePath("my-backend")
-		if err != nil {
-			t.Fatalf("promptModulePath returned error: %v", err)
-		}
-		if got != "github.com/slice-soft/my-backend" {
-			t.Fatalf("unexpected module path: %q", got)
-		}
-	})
-
-	t.Run("gitlab", func(t *testing.T) {
-		stubPromptInputs(t, "2\n", "acme-group\n", "y\n")
-		got, err := promptModulePath("my-backend")
-		if err != nil {
-			t.Fatalf("promptModulePath returned error: %v", err)
-		}
-		if got != "gitlab.com/acme-group/my-backend" {
-			t.Fatalf("unexpected module path: %q", got)
-		}
-	})
-
-	t.Run("custom domain", func(t *testing.T) {
-		stubPromptInputs(t, "3\n", "code.example.com\n", "y\n")
-		got, err := promptModulePath("my-backend")
-		if err != nil {
-			t.Fatalf("promptModulePath returned error: %v", err)
-		}
-		if got != "code.example.com/my-backend" {
-			t.Fatalf("unexpected module path: %q", got)
-		}
-	})
-
-	t.Run("local module", func(t *testing.T) {
-		stubPromptInputs(t, "4\n", "y\n")
-		got, err := promptModulePath("my-backend")
-		if err != nil {
-			t.Fatalf("promptModulePath returned error: %v", err)
-		}
-		if got != "my-backend" {
-			t.Fatalf("unexpected module path: %q", got)
-		}
-	})
-}
-
-func TestPromptAirSetup(t *testing.T) {
-	previousAirInstalledFn := airInstalledFn
-	previousInstallAirBinaryFn := installAirBinaryFn
-	t.Cleanup(func() {
-		airInstalledFn = previousAirInstalledFn
-		installAirBinaryFn = previousInstallAirBinaryFn
-	})
-
-	t.Run("use air disabled", func(t *testing.T) {
-		stubPromptInputs(t, "n\n")
-		useAir, includeAirConfig, err := promptAirSetup()
-		if err != nil {
-			t.Fatalf("promptAirSetup returned error: %v", err)
-		}
-		if useAir || includeAirConfig {
-			t.Fatalf("expected both values false when air is disabled")
-		}
-	})
-
-	t.Run("returns error when first prompt fails", func(t *testing.T) {
-		previousRunPromptForm := runPromptForm
-		runPromptForm = func(form *huh.Form) error {
-			return errors.New("prompt failed")
-		}
-		t.Cleanup(func() {
-			runPromptForm = previousRunPromptForm
+func TestPromptLocation(t *testing.T) {
+	cases := map[string]struct{ initial, input, want string }{
+		"types the location":        {"github.com/", "github.com/acme\n", "github.com/acme"},
+		"accepts the remembered":    {"gitlab.com/team", "\n", "gitlab.com/team"},
+		"normalizes a pasted URL":   {"github.com/", "https://github.com/acme/\n", "github.com/acme"},
+		"drops the project name":    {"github.com/", "github.com/acme/my-app\n", "github.com/acme"},
+		"keeps a domain on its own": {"github.com/", "code.example.com\n", "code.example.com"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			stubPromptInputs(t, tc.input)
+			got, err := promptLocation("my-app", tc.initial)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("location = %q, want %q", got, tc.want)
+			}
 		})
+	}
+}
 
-		_, _, err := promptAirSetup()
-		if err == nil || err.Error() != "prompt failed" {
-			t.Fatalf("expected prompt error, got %v", err)
-		}
+func TestPromptLocation_RejectsAnUnfinishedDefault(t *testing.T) {
+	stubPromptInputs(t, "\n")
+	if got, err := promptLocation("my-app", "github.com/"); err == nil {
+		t.Fatalf("location = %q, want an error asking for the owner", got)
+	}
+}
+
+func TestResolveAir(t *testing.T) {
+	previousInstalled, previousInstall := airInstalledFn, installAirBinaryFn
+	previousPrompt, previousNoAir, previousYes := promptYesNoFn, noAirFlag, yesFlag
+	t.Cleanup(func() {
+		airInstalledFn, installAirBinaryFn = previousInstalled, previousInstall
+		promptYesNoFn, noAirFlag, yesFlag = previousPrompt, previousNoAir, previousYes
 	})
 
-	t.Run("air already installed", func(t *testing.T) {
-		airInstalledFn = func() bool { return true }
-		stubPromptInputs(t, "y\n", "y\n")
-		useAir, includeAirConfig, err := promptAirSetup()
-		if err != nil {
-			t.Fatalf("promptAirSetup returned error: %v", err)
-		}
-		if !useAir || !includeAirConfig {
-			t.Fatalf("expected both values true")
-		}
-	})
+	cases := map[string]struct {
+		installed, noAir, yes, answer bool
+		installErr                    error
+		wantAir                       bool
+		wantPrompts, wantInstalls     int
+	}{
+		"installed: no question":            {installed: true, wantAir: true},
+		"--no-air: no question":             {installed: true, noAir: true},
+		"missing: asks and installs":        {answer: true, wantAir: true, wantPrompts: 1, wantInstalls: 1},
+		"missing: declined means no Air":    {answer: false, wantPrompts: 1},
+		"missing: failed install, no Air":   {answer: true, installErr: errors.New("offline"), wantPrompts: 1, wantInstalls: 1},
+		"missing with --yes: just installs": {yes: true, wantAir: true, wantInstalls: 1},
+		"missing with --yes and --no-air":   {yes: true, noAir: true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			prompts, installs := 0, 0
+			noAirFlag, yesFlag = tc.noAir, tc.yes
+			airInstalledFn = func() bool { return tc.installed }
+			installAirBinaryFn = func() error { installs++; return tc.installErr }
+			promptYesNoFn = func(string, bool) (bool, error) { prompts++; return tc.answer, nil }
 
-	t.Run("skip installation when air missing", func(t *testing.T) {
-		airInstalledFn = func() bool { return false }
-		stubPromptInputs(t, "y\n", "y\n", "n\n")
-		useAir, includeAirConfig, err := promptAirSetup()
-		if err != nil {
-			t.Fatalf("promptAirSetup returned error: %v", err)
-		}
-		if !useAir || !includeAirConfig {
-			t.Fatalf("expected air to stay enabled with config included")
-		}
-	})
-
-	t.Run("attempt install and continue on error", func(t *testing.T) {
-		airInstalledFn = func() bool { return false }
-		installAirBinaryFn = func() error { return errors.New("install failed") }
-		stubPromptInputs(t, "y\n", "y\n", "y\n")
-		useAir, includeAirConfig, err := promptAirSetup()
-		if err != nil {
-			t.Fatalf("promptAirSetup returned error: %v", err)
-		}
-		if !useAir || !includeAirConfig {
-			t.Fatalf("expected air setup choices to remain enabled")
-		}
-	})
-
-	t.Run("attempt install and detect success after install", func(t *testing.T) {
-		checks := 0
-		airInstalledFn = func() bool {
-			checks++
-			return checks > 1
-		}
-		installCalled := false
-		installAirBinaryFn = func() error {
-			installCalled = true
-			return nil
-		}
-		stubPromptInputs(t, "y\n", "y\n", "y\n")
-		useAir, includeAirConfig, err := promptAirSetup()
-		if err != nil {
-			t.Fatalf("promptAirSetup returned error: %v", err)
-		}
-		if !installCalled {
-			t.Fatalf("expected installAirBinary to be called")
-		}
-		if !useAir || !includeAirConfig {
-			t.Fatalf("expected air setup choices to remain enabled")
-		}
-	})
+			useAir, err := resolveAir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if useAir != tc.wantAir || prompts != tc.wantPrompts || installs != tc.wantInstalls {
+				t.Fatalf("useAir=%v prompts=%d installs=%d, want %v, %d, %d", useAir, prompts, installs, tc.wantAir, tc.wantPrompts, tc.wantInstalls)
+			}
+		})
+	}
 }

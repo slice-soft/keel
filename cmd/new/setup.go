@@ -3,110 +3,60 @@ package new
 import (
 	"fmt"
 	"os"
-	"strings"
 )
 
-var resolveProjectNameFn = resolveProjectName
-var promptModulePathFn = promptModulePath
-var promptAirSetupFn = promptAirSetup
+var promptLocationFn = promptLocation
 var promptYesNoFn = promptYesNo
 
 func collectProjectSetup(args []string) (projectSetup, error) {
-	initialAppName, err := resolveProjectNameFn(args)
+	appName, err := resolveProjectName(args)
 	if err != nil {
 		return projectSetup{}, err
 	}
-
-	if yesFlag {
-		return collectProjectSetupWithDefaults(initialAppName)
-	}
-
-	moduleName, err := promptModulePathFn(initialAppName)
-	if err != nil {
-		return projectSetup{}, err
-	}
-
-	appName, err := projectNameFromModule(moduleName)
-	if err != nil {
-		return projectSetup{}, err
-	}
-
 	if _, err := os.Stat(appName); err == nil {
 		return projectSetup{}, fmt.Errorf("directory '%s' already exists", appName)
 	}
 
-	useAir, includeAirConfig, err := promptAirSetupFn()
-	if err != nil {
-		return projectSetup{}, err
-	}
-
-	useEnv, err := promptYesNoFn("Include .env support?", true)
-	if err != nil {
-		return projectSetup{}, err
-	}
-
-	initGit, err := promptYesNoFn("Initialize a new git repository?", true)
-	if err != nil {
-		return projectSetup{}, err
-	}
-
-	installDeps, err := promptYesNoFn("Install dependencies?", true)
-	if err != nil {
-		return projectSetup{}, err
-	}
-
-	return projectSetup{
+	setup := projectSetup{
 		appName:              appName,
-		moduleName:           moduleName,
-		useAir:               useAir,
-		includeAirConfig:     includeAirConfig,
-		useEnv:               useEnv,
-		initGit:              initGit,
-		installDeps:          installDeps,
+		useEnv:               !noEnvFlag,
+		initGit:              !noGitFlag,
+		installDeps:          !noInstallFlag,
 		withoutStarterModule: withoutStarterModule,
 		withFolderStructure:  withFolderStructure,
-	}, nil
-}
-
-func collectProjectSetupWithDefaults(appName string) (projectSetup, error) {
-	if _, err := os.Stat(appName); err == nil {
-		return projectSetup{}, fmt.Errorf("directory '%s' already exists", appName)
 	}
 
-	moduleName := defaultModulePath(appName)
-	printAutomaticModulePathWarning()
-
-	if !airInstalledFn() {
-		fmt.Println("  ⚠  Air is not installed on your PATH.")
-		fmt.Println("  Installing Air with: go install github.com/air-verse/air@latest")
-		if err := installAirBinaryFn(); err != nil {
-			fmt.Printf("  ⚠  failed to install Air: %v\n", err)
+	location := loadLocation()
+	switch {
+	case !yesFlag:
+		if location == "" {
+			location = firstLocation
 		}
+		if location, err = promptLocationFn(appName, location); err != nil {
+			return projectSetup{}, err
+		}
+		setup.location = location
+		setup.moduleName = modulePath(location, appName)
+	case location != "":
+		setup.moduleName = modulePath(location, appName)
+	default:
+		setup.moduleName = defaultModulePath(appName)
+		setup.skipInitialCommit = true
+		printPlaceholderWarning(setup)
 	}
+	fmt.Printf("  Module: %s\n", setup.moduleName)
 
-	return projectSetup{
-		appName:              appName,
-		moduleName:           moduleName,
-		useAir:               true,
-		includeAirConfig:     true,
-		useEnv:               true,
-		initGit:              true,
-		installDeps:          true,
-		skipInitialCommit:    true,
-		withoutStarterModule: withoutStarterModule,
-		withFolderStructure:  withFolderStructure,
-	}, nil
+	if setup.useAir, err = resolveAir(); err != nil {
+		return projectSetup{}, err
+	}
+	setup.includeAirConfig = setup.useAir
+	return setup, nil
 }
 
-func printAutomaticModulePathWarning() {
-	fmt.Println("  ⚠  Project was created in automatic mode.")
-	fmt.Println("  ⚠  Review go.mod and ensure the module path is correct (domain and username, if applicable).")
-	fmt.Println("  ⚠  Apply this change consistently across the entire project.")
-	fmt.Println("  ⚠  The initial git commit will be skipped until you replace the placeholder module path.")
-}
-
-func projectNameFromModule(moduleName string) (string, error) {
-	parts := strings.Split(moduleName, "/")
-	lastPart := parts[len(parts)-1]
-	return resolveProjectName([]string{lastPart})
+func printPlaceholderWarning(setup projectSetup) {
+	fmt.Println("  ⚠  --yes does not know your username yet, so the module path is a placeholder.")
+	fmt.Println("  ⚠  Replace it in go.mod and in the imports before you publish the project.")
+	if setup.initGit {
+		fmt.Println("  ⚠  The initial git commit will be skipped.")
+	}
 }

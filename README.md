@@ -38,7 +38,11 @@ keel run dev
 ```
 
 `keel run dev` uses [Air](https://github.com/air-verse/air) for live reload;
-`keel new` offers to install it. Without Air, use `go run ./cmd`.
+`keel new` offers to install it. With `keel new --no-air`, it runs the app with
+`go run` instead.
+
+`keel new` asks one question: where the code will live, for example
+`github.com/acme`. It remembers your answer for the next project.
 
 Open:
 

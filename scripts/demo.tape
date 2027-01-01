@@ -1,7 +1,7 @@
 # Records the demo GIF of the README. From the repository root:
 #   vhs scripts/demo.tape
 # Needs the released keel, Air and sqlite3 on PATH, and port 7331 free.
-# The project is created in a temporary folder.
+# The project is created in a temporary home, so no remembered answer shows up.
 
 Output .github/assets/demo.gif
 
@@ -22,37 +22,17 @@ Env GIT_COMMITTER_NAME "Keel demo"
 Env GIT_COMMITTER_EMAIL "demo@example.com"
 
 Hide
-Type "cd $(mktemp -d) && clear"
+Type "export GOMODCACHE=$(go env GOMODCACHE) GOCACHE=$(go env GOCACHE) HOME=$(mktemp -d) && cd && clear"
 Enter
 Sleep 500ms
 Show
 
 Type "keel new my-app"
 Enter
-Wait+Screen /be hosted/
-Sleep 700ms
-Enter
-Wait+Screen /username or organization/
+Wait+Screen /Where will the code live/
+Sleep 600ms
 Type "acme"
-Sleep 300ms
-Enter
-Wait+Screen /Use this module path/
 Sleep 700ms
-Enter
-Wait+Screen /Use Air/
-Sleep 400ms
-Enter
-Wait+Screen /Include Air config/
-Sleep 400ms
-Enter
-Wait+Screen /Include .env/
-Sleep 400ms
-Enter
-Wait+Screen /Initialize a new git/
-Sleep 400ms
-Enter
-Wait+Screen /Install dependencies/
-Sleep 400ms
 Enter
 Wait+Screen /Next steps/
 Sleep 1800ms
