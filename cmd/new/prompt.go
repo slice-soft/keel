@@ -49,7 +49,7 @@ func promptLocation(appName, initial string) (string, error) {
 		huh.NewGroup(
 			huh.NewInput().
 				Title("Where will the code live?").
-				Description(fmt.Sprintf("Keel adds /%s. Leave it empty for a local module.", appName)).
+				Description(fmt.Sprintf("GitHub, GitLab or your own domain. Keel adds /%s.\nLeave it empty for a local module.", appName)).
 				Validate(validateLocation).
 				Value(&location),
 		),
