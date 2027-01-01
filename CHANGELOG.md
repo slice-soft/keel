@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/slice-soft/keel/compare/v1.28.3...v1.29.0) (2027-01-01)
+
+
+### Features
+
+* **new:** ask one question instead of eight ([#86](https://github.com/slice-soft/keel/issues/86)) ([007eabe](https://github.com/slice-soft/keel/commit/007eabecf6c73496e259efaf7769b77fc7d4bf7a))
+
 ## [1.28.3](https://github.com/slice-soft/keel/compare/v1.28.2...v1.28.3) (2027-01-01)
 
 
