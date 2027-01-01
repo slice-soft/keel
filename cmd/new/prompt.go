@@ -42,124 +42,28 @@ func resolveProjectName(args []string) (string, error) {
 	return strings.TrimSpace(appName), nil
 }
 
-func promptModulePath(appName string) (string, error) {
-	host := "github"
-	if err := runPromptForm(huh.NewForm(
-		huh.NewGroup(
-			huh.NewSelect[string]().
-				Title("Where will this module be hosted?").
-				Options(
-					huh.NewOption("GitHub", "github"),
-					huh.NewOption("GitLab", "gitlab"),
-					huh.NewOption("Custom domain", "custom"),
-					huh.NewOption("Local module", "local"),
-				).
-				Value(&host),
-		),
-	)); err != nil {
-		return "", err
-	}
-
-	var preview string
-	var allowLocal bool
-
-	switch host {
-	case "github":
-		owner := ""
-		if err := runPromptForm(huh.NewForm(
-			huh.NewGroup(
-				huh.NewInput().
-					Title("GitHub username or organization?").
-					Placeholder("slice-soft").
-					Validate(validateNonEmpty("GitHub username or organization")).
-					Value(&owner),
-			),
-		)); err != nil {
-			return "", err
-		}
-		preview = fmt.Sprintf("github.com/%s/%s", strings.TrimSpace(owner), appName)
-
-	case "gitlab":
-		owner := ""
-		if err := runPromptForm(huh.NewForm(
-			huh.NewGroup(
-				huh.NewInput().
-					Title("GitLab username or group?").
-					Placeholder("slice-soft").
-					Validate(validateNonEmpty("GitLab username or group")).
-					Value(&owner),
-			),
-		)); err != nil {
-			return "", err
-		}
-		preview = fmt.Sprintf("gitlab.com/%s/%s", strings.TrimSpace(owner), appName)
-
-	case "custom":
-		domain := ""
-		if err := runPromptForm(huh.NewForm(
-			huh.NewGroup(
-				huh.NewInput().
-					Title("Custom domain?").
-					Placeholder("code.example.com").
-					Validate(validateCustomDomain).
-					Value(&domain),
-			),
-		)); err != nil {
-			return "", err
-		}
-		cleanDomain := strings.Trim(strings.TrimSpace(domain), "/")
-		preview = fmt.Sprintf("%s/%s", cleanDomain, appName)
-
-	case "local":
-		allowLocal = true
-		preview = appName
-
-	default:
-		return "", fmt.Errorf("unsupported host option: %s", host)
-	}
-
-	return confirmOrEditModulePath(preview, allowLocal)
-}
-
-func confirmOrEditModulePath(preview string, allowLocal bool) (string, error) {
-	fmt.Println()
-	fmt.Println("Module path preview")
-	fmt.Println(preview)
-	fmt.Println()
-
-	usePreview := true
-	if err := runPromptForm(huh.NewForm(
-		huh.NewGroup(
-			huh.NewConfirm().
-				Title("Use this module path?").
-				Affirmative("Yes").
-				Negative("Edit").
-				Value(&usePreview),
-		),
-	)); err != nil {
-		return "", err
-	}
-
-	if usePreview {
-		return preview, nil
-	}
-
-	modulePath := preview
+// promptLocation asks where the module will live. Keel adds the project name.
+func promptLocation(appName, initial string) (string, error) {
+	location := initial
 	if err := runPromptForm(huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().
-				Title("Module path?").
-				Placeholder(preview).
-				Validate(func(s string) error {
-					return validateModulePath(s, allowLocal)
-				}).
-				Value(&modulePath),
+				Title("Where will the code live?").
+				Description(fmt.Sprintf("GitHub, GitLab or your own domain. Keel adds /%s.\nLeave it empty for a local module.", appName)).
+				Validate(validateLocation).
+				Value(&location),
 		),
 	)); err != nil {
 		return "", err
 	}
 
-	return strings.TrimSpace(modulePath), nil
+	// Accessible mode (TERM=dumb) accepts the initial value without validating it.
+	if err := validateLocation(location); err != nil {
+		return "", err
+	}
+
+	// Typing the full module path is an easy mistake to make.
+	return strings.TrimSuffix(normalizeLocation(location), "/"+appName), nil
 }
 
 func promptYesNo(title string, defaultValue bool) (bool, error) {
@@ -178,48 +82,38 @@ func promptYesNo(title string, defaultValue bool) (bool, error) {
 	return choice, nil
 }
 
-func promptAirSetup() (bool, bool, error) {
-	useAir, err := promptYesNo("Use Air for hot reload?", true)
-	if err != nil {
-		return false, false, err
+// resolveAir decides whether the project uses Air for live reload. It only asks
+// when Air is missing, because installing it changes the user's machine.
+func resolveAir() (bool, error) {
+	if noAirFlag {
+		return false, nil
 	}
-	if !useAir {
-		return false, false, nil
-	}
-
-	includeAirConfig, err := promptYesNo("Include Air config file (.air.toml)?", true)
-	if err != nil {
-		return false, false, err
-	}
-
-	fmt.Println()
 	if airInstalledFn() {
-		fmt.Println("  ✓ Air is already installed")
-		return true, includeAirConfig, nil
+		return true, nil
 	}
 
 	fmt.Println("  ⚠  Air is not installed on your PATH.")
-	installAir, err := promptYesNo("Install Air now? (go install github.com/air-verse/air@latest)", true)
-	if err != nil {
-		return false, false, err
-	}
-	if !installAir {
-		fmt.Println("  ⚠  Skipping Air installation")
-		return true, includeAirConfig, nil
+	if !yesFlag {
+		install, err := promptYesNoFn("Install Air for live reload? (go install github.com/air-verse/air@latest)", true)
+		if err != nil {
+			return false, err
+		}
+		if !install {
+			fmt.Println("  → keel run dev will use go run, without live reload")
+			return false, nil
+		}
 	}
 
-	fmt.Println()
 	fmt.Println("  Installing Air...")
 	if err := installAirBinaryFn(); err != nil {
 		fmt.Printf("  ⚠  failed to install Air: %v\n", err)
-		return true, includeAirConfig, nil
+		fmt.Println("  → keel run dev will use go run, without live reload")
+		return false, nil
 	}
-
 	if airInstalledFn() {
 		fmt.Println("  ✓ Air installed")
-		return true, includeAirConfig, nil
+	} else {
+		fmt.Println("  ✓ Air installed (add $(go env GOPATH)/bin to your PATH to use it)")
 	}
-
-	fmt.Println("  ✓ Air installed (restart your shell if 'air' is not available yet)")
-	return true, includeAirConfig, nil
+	return true, nil
 }

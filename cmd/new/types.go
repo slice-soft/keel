@@ -11,6 +11,7 @@ type ProjectFile struct {
 type projectSetup struct {
 	appName              string
 	moduleName           string
+	location             string // answered by the user; remembered for the next project
 	useAir               bool
 	includeAirConfig     bool
 	useEnv               bool

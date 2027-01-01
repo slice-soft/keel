@@ -21,7 +21,7 @@ func TestNewCommandConfiguration(t *testing.T) {
 		t.Fatalf("expected RunE to be configured")
 	}
 
-	requiredFlags := []string{"without-starter-module", "with-folder-structure", "yes"}
+	requiredFlags := []string{"without-starter-module", "with-folder-structure", "yes", "no-air", "no-env", "no-git", "no-install"}
 	for _, flagName := range requiredFlags {
 		if cmd.Flags().Lookup(flagName) == nil {
 			t.Fatalf("expected flag %q to be registered", flagName)
@@ -88,179 +88,171 @@ func TestRunNew(t *testing.T) {
 	})
 }
 
-func TestCollectProjectSetup(t *testing.T) {
-	previousResolve := resolveProjectNameFn
-	previousPromptModulePath := promptModulePathFn
-	previousPromptAirSetup := promptAirSetupFn
-	previousPromptYesNo := promptYesNoFn
-	previousYesFlag := yesFlag
-	previousWithoutStarter := withoutStarterModule
-	previousWithFolder := withFolderStructure
+// stubSetup isolates collectProjectSetup: an empty working directory, no
+// remembered location, Air installed and every flag off.
+func stubSetup(t *testing.T) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	previousPath, previousLocation, previousYesNo := defaultsPathFn, promptLocationFn, promptYesNoFn
+	previousInstalled, previousInstall := airInstalledFn, installAirBinaryFn
+	flags := []*bool{&yesFlag, &noAirFlag, &noEnvFlag, &noGitFlag, &noInstallFlag, &withoutStarterModule, &withFolderStructure}
+	previousFlags := make([]bool, len(flags))
+	for i, f := range flags {
+		previousFlags[i], *f = *f, false
+	}
 	t.Cleanup(func() {
-		resolveProjectNameFn = previousResolve
-		promptModulePathFn = previousPromptModulePath
-		promptAirSetupFn = previousPromptAirSetup
-		promptYesNoFn = previousPromptYesNo
-		yesFlag = previousYesFlag
-		withoutStarterModule = previousWithoutStarter
-		withFolderStructure = previousWithFolder
-	})
-
-	root := t.TempDir()
-	oldWD, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get wd: %v", err)
-	}
-	defer func() { _ = os.Chdir(oldWD) }()
-	if err := os.Chdir(root); err != nil {
-		t.Fatalf("failed to chdir: %v", err)
-	}
-
-	resolveProjectNameFn = func(args []string) (string, error) { return "demo", nil }
-	promptModulePathFn = func(appName string) (string, error) { return "github.com/acme/demo", nil }
-	promptAirSetupFn = func() (bool, bool, error) { return true, false, nil }
-	promptYesNoFn = func(title string, defaultValue bool) (bool, error) {
-		switch title {
-		case "Include .env support?":
-			return true, nil
-		case "Initialize a new git repository?":
-			return false, nil
-		case "Install dependencies?":
-			return true, nil
-		default:
-			return false, errors.New("unexpected prompt title")
-		}
-	}
-
-	yesFlag = false
-	withoutStarterModule = true
-	withFolderStructure = true
-
-	setup, err := collectProjectSetup(nil)
-	if err != nil {
-		t.Fatalf("collectProjectSetup returned error: %v", err)
-	}
-
-	if setup.appName != "demo" || setup.moduleName != "github.com/acme/demo" {
-		t.Fatalf("unexpected setup values: %#v", setup)
-	}
-	if !setup.useAir || setup.includeAirConfig || !setup.useEnv || setup.initGit || !setup.installDeps {
-		t.Fatalf("unexpected setup booleans: %#v", setup)
-	}
-	if !setup.withoutStarterModule || !setup.withFolderStructure {
-		t.Fatalf("expected cli flags to propagate into setup: %#v", setup)
-	}
-
-	if err := os.Mkdir("demo", 0755); err != nil {
-		t.Fatalf("failed to seed existing dir: %v", err)
-	}
-	_, err = collectProjectSetup(nil)
-	if err == nil || err.Error() != "directory 'demo' already exists" {
-		t.Fatalf("expected existing directory error, got %v", err)
-	}
-
-	t.Run("returns prompt module path error", func(t *testing.T) {
-		if err := os.RemoveAll("demo"); err != nil {
-			t.Fatalf("failed removing demo dir: %v", err)
-		}
-		promptModulePathFn = func(appName string) (string, error) {
-			return "", errors.New("module prompt failed")
-		}
-
-		_, err := collectProjectSetup(nil)
-		if err == nil || err.Error() != "module prompt failed" {
-			t.Fatalf("expected prompt module path error, got %v", err)
+		defaultsPathFn, promptLocationFn, promptYesNoFn = previousPath, previousLocation, previousYesNo
+		airInstalledFn, installAirBinaryFn = previousInstalled, previousInstall
+		for i, f := range flags {
+			*f = previousFlags[i]
 		}
 	})
 
-	t.Run("returns prompt air setup error", func(t *testing.T) {
-		promptModulePathFn = func(appName string) (string, error) { return "github.com/acme/demo", nil }
-		promptAirSetupFn = func() (bool, bool, error) {
-			return false, false, errors.New("air setup failed")
-		}
+	path := filepath.Join(t.TempDir(), ".keel", "defaults.json")
+	defaultsPathFn = func() (string, error) { return path, nil }
+	airInstalledFn = func() bool { return true }
+	installAirBinaryFn = func() error { t.Error("unexpected Air installation"); return nil }
+	promptLocationFn = func(string, string) (string, error) { t.Error("unexpected location prompt"); return "", nil }
+	promptYesNoFn = func(title string, _ bool) (bool, error) { t.Errorf("unexpected prompt %q", title); return false, nil }
+}
 
-		_, err := collectProjectSetup(nil)
-		if err == nil || err.Error() != "air setup failed" {
-			t.Fatalf("expected prompt air setup error, got %v", err)
+func TestCollectProjectSetup(t *testing.T) {
+	t.Run("asks only for the location", func(t *testing.T) {
+		stubSetup(t)
+		promptLocationFn = func(app, initial string) (string, error) {
+			if app != "demo" || initial != "github.com/" {
+				t.Errorf("app=%q initial=%q", app, initial)
+			}
+			return "github.com/acme", nil
+		}
+		setup, err := collectProjectSetup([]string{"demo"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := projectSetup{appName: "demo", moduleName: "github.com/acme/demo", location: "github.com/acme",
+			useAir: true, includeAirConfig: true, useEnv: true, initGit: true, installDeps: true}
+		if setup != want {
+			t.Fatalf("got  %+v\nwant %+v", setup, want)
 		}
 	})
 
-	t.Run("returns yes no prompt errors", func(t *testing.T) {
-		promptAirSetupFn = func() (bool, bool, error) { return true, false, nil }
-		promptYesNoFn = func(title string, defaultValue bool) (bool, error) {
-			return false, errors.New("yes no failed")
+	t.Run("an empty location makes a local module", func(t *testing.T) {
+		stubSetup(t)
+		promptLocationFn = func(string, string) (string, error) { return "", nil }
+		setup, err := collectProjectSetup([]string{"demo"})
+		if err != nil || setup.moduleName != "demo" {
+			t.Fatalf("moduleName=%q err=%v", setup.moduleName, err)
 		}
+	})
 
-		_, err := collectProjectSetup(nil)
-		if err == nil || err.Error() != "yes no failed" {
-			t.Fatalf("expected prompt yes/no error, got %v", err)
+	t.Run("flags turn the defaults off", func(t *testing.T) {
+		stubSetup(t)
+		yesFlag, noAirFlag, noEnvFlag, noGitFlag, noInstallFlag = true, true, true, true, true
+		withoutStarterModule, withFolderStructure = true, true
+		setup, err := collectProjectSetup([]string{"demo"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if setup.useAir || setup.includeAirConfig || setup.useEnv || setup.initGit || setup.installDeps {
+			t.Fatalf("expected every default off: %+v", setup)
+		}
+		if !setup.withoutStarterModule || !setup.withFolderStructure {
+			t.Fatalf("expected the structure flags to propagate: %+v", setup)
+		}
+	})
+
+	t.Run("fails before asking when the directory exists", func(t *testing.T) {
+		stubSetup(t)
+		if err := os.Mkdir("demo", 0755); err != nil {
+			t.Fatal(err)
+		}
+		_, err := collectProjectSetup([]string{"demo"})
+		if err == nil || err.Error() != "directory 'demo' already exists" {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
+	t.Run("returns prompt errors", func(t *testing.T) {
+		stubSetup(t)
+		promptLocationFn = func(string, string) (string, error) { return "", errors.New("aborted") }
+		if _, err := collectProjectSetup([]string{"demo"}); err == nil || err.Error() != "aborted" {
+			t.Fatalf("err = %v", err)
+		}
+		promptLocationFn = func(string, string) (string, error) { return "github.com/acme", nil }
+		airInstalledFn = func() bool { return false }
+		promptYesNoFn = func(string, bool) (bool, error) { return false, errors.New("aborted air") }
+		if _, err := collectProjectSetup([]string{"demo"}); err == nil || err.Error() != "aborted air" {
+			t.Fatalf("err = %v", err)
 		}
 	})
 }
 
-func TestCollectProjectSetupWithDefaultsAirBranches(t *testing.T) {
-	previousAirInstalledFn := airInstalledFn
-	previousInstallAirBinaryFn := installAirBinaryFn
-	t.Cleanup(func() {
-		airInstalledFn = previousAirInstalledFn
-		installAirBinaryFn = previousInstallAirBinaryFn
-	})
-
-	root := t.TempDir()
-	oldWD, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get wd: %v", err)
-	}
-	defer func() { _ = os.Chdir(oldWD) }()
-	if err := os.Chdir(root); err != nil {
-		t.Fatalf("failed to chdir: %v", err)
-	}
-
-	t.Run("air already installed", func(t *testing.T) {
-		airInstalledFn = func() bool { return true }
-		installCalled := false
-		installAirBinaryFn = func() error {
-			installCalled = true
-			return nil
-		}
-
-		setup, err := collectProjectSetupWithDefaults("api")
+func TestCollectProjectSetup_Yes(t *testing.T) {
+	t.Run("placeholder without a remembered location", func(t *testing.T) {
+		stubSetup(t)
+		yesFlag = true
+		setup, err := collectProjectSetup([]string{"api"})
 		if err != nil {
-			t.Fatalf("collectProjectSetupWithDefaults returned error: %v", err)
+			t.Fatal(err)
 		}
-		if setup.moduleName != "github.com/my-github-user/api" {
-			t.Fatalf("unexpected module path: %q", setup.moduleName)
-		}
-		if !setup.skipInitialCommit {
-			t.Fatalf("expected automatic mode to defer the initial commit")
-		}
-		if installCalled {
-			t.Fatalf("did not expect install to run when air is already installed")
+		if setup.moduleName != "github.com/my-github-user/api" || !setup.skipInitialCommit {
+			t.Fatalf("expected the placeholder and no initial commit: %+v", setup)
 		}
 	})
 
-	t.Run("air missing and install fails", func(t *testing.T) {
-		airInstalledFn = func() bool { return false }
-		installCalled := false
-		installAirBinaryFn = func() error {
-			installCalled = true
-			return errors.New("install failed")
-		}
-
-		setup, err := collectProjectSetupWithDefaults("worker")
+	t.Run("uses the remembered location", func(t *testing.T) {
+		stubSetup(t)
+		yesFlag = true
+		saveLocation("gitlab.com/team")
+		setup, err := collectProjectSetup([]string{"api"})
 		if err != nil {
-			t.Fatalf("collectProjectSetupWithDefaults returned error: %v", err)
+			t.Fatal(err)
 		}
-		if setup.appName != "worker" {
-			t.Fatalf("unexpected appName: %q", setup.appName)
-		}
-		if !setup.skipInitialCommit {
-			t.Fatalf("expected automatic mode to defer the initial commit")
-		}
-		if !installCalled {
-			t.Fatalf("expected install to run when air is missing")
+		if setup.moduleName != "gitlab.com/team/api" || setup.skipInitialCommit {
+			t.Fatalf("expected a real module path and an initial commit: %+v", setup)
 		}
 	})
+}
+
+func TestRunNew_RemembersTheLocation(t *testing.T) {
+	stubSetup(t)
+	previousPostSetup := runPostSetupFn
+	t.Cleanup(func() { runPostSetupFn = previousPostSetup })
+	runPostSetupFn = func(projectSetup) {}
+
+	promptLocationFn = func(string, string) (string, error) { return "github.com/acme", nil }
+	if err := runNew(nil, []string{"one"}); err != nil {
+		t.Fatal(err)
+	}
+
+	promptLocationFn = func(_, initial string) (string, error) {
+		if initial != "github.com/acme" {
+			t.Errorf("initial = %q, want the remembered location", initial)
+		}
+		return "", nil // a local module must not replace it
+	}
+	if err := runNew(nil, []string{"two"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadLocation(); got != "github.com/acme" {
+		t.Fatalf("remembered = %q", got)
+	}
+}
+
+func TestLoadLocation_IgnoresBadFiles(t *testing.T) {
+	stubSetup(t)
+	path, _ := defaultsPathFn()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{"{broken", `{"module_location":"github.com"}`, `{"module_location":"a b"}`} {
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadLocation(); got != "" {
+			t.Errorf("loadLocation() with %s = %q, want empty", body, got)
+		}
+	}
 }
 
 func TestScaffoldProjectAndHelpers(t *testing.T) {

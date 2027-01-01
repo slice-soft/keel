@@ -3,7 +3,6 @@ package new
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -35,58 +34,6 @@ func TestValidateProjectName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := validateProjectName(tt.input)
-			if tt.wantErr && err == nil {
-				t.Fatalf("expected error, got nil")
-			}
-			if !tt.wantErr && err != nil {
-				t.Fatalf("expected nil error, got %v", err)
-			}
-		})
-	}
-}
-
-func TestValidateModulePath(t *testing.T) {
-	tests := []struct {
-		name       string
-		input      string
-		allowLocal bool
-		wantErr    bool
-	}{
-		{name: "remote valid", input: "github.com/slice-soft/my-backend", allowLocal: false, wantErr: false},
-		{name: "remote missing namespace", input: "my-backend", allowLocal: false, wantErr: true},
-		{name: "local valid", input: "my-backend", allowLocal: true, wantErr: false},
-		{name: "contains space", input: "github.com/slice-soft/my backend", allowLocal: false, wantErr: true},
-		{name: "trailing slash", input: "github.com/slice-soft/my-backend/", allowLocal: false, wantErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := validateModulePath(tt.input, tt.allowLocal)
-			if tt.wantErr && err == nil {
-				t.Fatalf("expected error, got nil")
-			}
-			if !tt.wantErr && err != nil {
-				t.Fatalf("expected nil error, got %v", err)
-			}
-		})
-	}
-}
-
-func TestValidateCustomDomain(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		wantErr bool
-	}{
-		{name: "valid", input: "code.example.com", wantErr: false},
-		{name: "empty", input: "", wantErr: true},
-		{name: "with protocol", input: "https://code.example.com", wantErr: true},
-		{name: "contains space", input: "code example.com", wantErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := validateCustomDomain(tt.input)
 			if tt.wantErr && err == nil {
 				t.Fatalf("expected error, got nil")
 			}
@@ -180,38 +127,6 @@ func TestBuildProjectFiles(t *testing.T) {
 	}
 }
 
-func TestProjectNameFromModule(t *testing.T) {
-	tests := []struct {
-		name      string
-		module    string
-		want      string
-		expectErr bool
-	}{
-		{name: "github module", module: "github.com/slice-soft/my-backend", want: "my-backend"},
-		{name: "local module", module: "my-backend", want: "my-backend"},
-		{name: "invalid tail", module: "github.com/slice-soft/my backend", expectErr: true},
-		{name: "trailing slash", module: "github.com/slice-soft/", expectErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := projectNameFromModule(tt.module)
-			if tt.expectErr {
-				if err == nil {
-					t.Fatalf("expected error, got nil (value=%q)", got)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("expected nil error, got %v", err)
-			}
-			if got != tt.want {
-				t.Fatalf("expected %q, got %q", tt.want, got)
-			}
-		})
-	}
-}
-
 func TestCreateProjectDirectories(t *testing.T) {
 	root := t.TempDir()
 	appName := filepath.Join(root, "my-backend")
@@ -248,73 +163,17 @@ func TestDefaultModulePath(t *testing.T) {
 	}
 }
 
-func TestValidateNonEmpty(t *testing.T) {
-	validate := validateNonEmpty("Field")
-	if err := validate("value"); err != nil {
-		t.Fatalf("expected nil error for non-empty value, got %v", err)
+func TestValidateLocation(t *testing.T) {
+	valid := []string{"", "  ", "github.com/acme", "github.com/acme/", "gitlab.com/group/sub", "code.example.com", "https://github.com/acme"}
+	for _, v := range valid {
+		if err := validateLocation(v); err != nil {
+			t.Errorf("validateLocation(%q) = %v, want nil", v, err)
+		}
 	}
-	if err := validate("   "); err == nil {
-		t.Fatalf("expected error for empty value")
+	invalid := []string{"github.com", "github.com/", "gitlab.com/", "acme", "github.com/ac me", `github.com\\acme`, "/acme", "github.com//acme"}
+	for _, v := range invalid {
+		if err := validateLocation(v); err == nil {
+			t.Errorf("validateLocation(%q) = nil, want an error", v)
+		}
 	}
-}
-
-func TestCollectProjectSetupWithDefaults(t *testing.T) {
-	t.Run("returns defaults when project directory does not exist", func(t *testing.T) {
-		oldPath := os.Getenv("PATH")
-		binDir := t.TempDir()
-		airName := "air"
-		if runtime.GOOS == "windows" {
-			airName = "air.exe"
-		}
-		airPath := filepath.Join(binDir, airName)
-		if err := os.WriteFile(airPath, []byte(""), 0755); err != nil {
-			t.Fatalf("failed to create fake air binary: %v", err)
-		}
-		t.Setenv("PATH", binDir+string(os.PathListSeparator)+oldPath)
-
-		cwd := t.TempDir()
-		oldWD, err := os.Getwd()
-		if err != nil {
-			t.Fatalf("failed to get wd: %v", err)
-		}
-		defer func() { _ = os.Chdir(oldWD) }()
-		if err := os.Chdir(cwd); err != nil {
-			t.Fatalf("failed to chdir: %v", err)
-		}
-
-		setup, err := collectProjectSetupWithDefaults("my-backend")
-		if err != nil {
-			t.Fatalf("collectProjectSetupWithDefaults returned error: %v", err)
-		}
-
-		if setup.appName != "my-backend" {
-			t.Fatalf("unexpected appName: %q", setup.appName)
-		}
-		if setup.moduleName != "github.com/my-github-user/my-backend" {
-			t.Fatalf("unexpected moduleName: %q", setup.moduleName)
-		}
-		if !setup.useAir || !setup.includeAirConfig || !setup.useEnv || !setup.initGit || !setup.installDeps {
-			t.Fatalf("expected default boolean flags to be enabled: %#v", setup)
-		}
-	})
-
-	t.Run("fails when project directory already exists", func(t *testing.T) {
-		cwd := t.TempDir()
-		oldWD, err := os.Getwd()
-		if err != nil {
-			t.Fatalf("failed to get wd: %v", err)
-		}
-		defer func() { _ = os.Chdir(oldWD) }()
-		if err := os.Chdir(cwd); err != nil {
-			t.Fatalf("failed to chdir: %v", err)
-		}
-		if err := os.Mkdir("existing-app", 0755); err != nil {
-			t.Fatalf("failed to create existing directory: %v", err)
-		}
-
-		_, err = collectProjectSetupWithDefaults("existing-app")
-		if err == nil {
-			t.Fatalf("expected error when directory exists")
-		}
-	})
 }
