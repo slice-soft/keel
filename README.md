@@ -8,6 +8,8 @@ Keel is a Go framework and CLI for building REST APIs. It gives you modules,
 controllers, services, guards and OpenAPI docs, wired with plain constructors:
 no decorators and no dependency injection container.
 
+![Keel creates a project, adds GORM, generates a CRUD module and starts the server](.github/assets/demo.gif)
+
 [![CI](https://github.com/slice-soft/ss-keel-core/actions/workflows/ci.yml/badge.svg)](https://github.com/slice-soft/ss-keel-core/actions)
 ![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)
 [![Go Report Card](https://goreportcard.com/badge/github.com/slice-soft/ss-keel-core)](https://goreportcard.com/report/github.com/slice-soft/ss-keel-core)
