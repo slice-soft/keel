@@ -2,8 +2,11 @@
 
 # Keel
 
-Keel is a Go framework for building REST APIs with modular 
-architecture, automatic OpenAPI, and built-in validation.
+**Real structure for Go APIs, no magic.**
+
+Keel is a Go framework and CLI for building REST APIs. It gives you modules,
+controllers, services, guards and OpenAPI docs, wired with plain constructors:
+no decorators and no dependency injection container.
 
 [![CI](https://github.com/slice-soft/ss-keel-core/actions/workflows/ci.yml/badge.svg)](https://github.com/slice-soft/ss-keel-core/actions)
 ![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)
@@ -13,136 +16,138 @@ architecture, automatic OpenAPI, and built-in validation.
 ![Made in Colombia](https://img.shields.io/badge/Made%20in-Colombia-FCD116?labelColor=003893)
 
 
-## Features
+## Quick start
 
-- 🚀 **Quick Project Scaffolding** - Create new projects with best practices built-in
-- 🧩 **Module Generation** - Generate controllers, services, repositories, and more
-- 🔄 **Live Reload** - Built-in development server with hot reload
-- ⚡ **Fast & Lightweight** - Written in Go, optimized for performance
-- 📦 **Auto-updates** - Stay up-to-date with the latest features
-
-## Installation
+You need Go 1.26+ and Git.
 
 ```bash
-# Homebrew (recommended)
-brew tap slice-soft/tap
+# Homebrew
 brew install slice-soft/tap/keel
 
-# Or with Go install
+# or Go
 go install github.com/slice-soft/keel@latest
 ```
-
-## Quick Start
-
-### Create a new project
 
 ```bash
 keel new my-app
 cd my-app
-```
-
-### Generate a module
-
-```bash
 keel generate module users
+keel run dev
 ```
 
-This creates:
-- `users/module.go` - Module definition
-- `users/controller.go` - HTTP handlers
-- `users/service.go` - Business logic
-- `users/repository.go` - Data access layer
+`keel run dev` uses [Air](https://github.com/air-verse/air) for live reload;
+`keel new` offers to install it. Without Air, use `go run ./cmd`.
 
-### Run development server
+Open:
+
+- http://localhost:7331/users, your new module
+- http://localhost:7331/docs, Swagger UI generated from your routes
+- http://localhost:7331/health, the health check
+
+### Add a database
 
 ```bash
-keel run
+keel add gorm
+keel generate module products --gorm
+sqlite3 ./app.db < db/schema/products.sql
 ```
+
+This generates a module with list, get, create, update, patch and delete routes,
+backed by SQLite by default. Keel writes the SQL schema but does not run
+migrations: until you apply it, `/products` answers with an error.
+
+## What the code looks like
+
+This is what `keel generate module users` writes. It is your code from then on:
+
+```go
+func (c *UsersController) Routes() []httpx.Route {
+	return []httpx.Route{
+		httpx.GET("/users", c.Hello).
+			Tag("users").
+			Describe("Users hello route").
+			WithResponse(httpx.WithResponse[UsersResponseDTO](200)),
+	}
+}
+```
+
+And `cmd/main.go` shows everything the app loads:
+
+```go
+app := core.New(appConfig)
+
+app.Use(starter.NewModule(appLogger))
+app.Use(users.NewModule(appLogger))
+```
+
+## Coming from another backend framework
+
+| You are used to | In Keel |
+|---|---|
+| Module decorators or providers | A module struct registered with `app.Use(...)` |
+| Annotated controllers | `Routes()` returning `httpx.GET(...)` |
+| A dependency injection container | Constructors: `NewUsersService(...)` |
+| Validation annotations on DTOs | Structs with `validate` tags |
+| A separate Swagger plugin | Built in, served at `/docs` |
+| Guards or auth middleware | `keel generate guard auth` |
+
+## When to use Keel, and when not to
+
+**Use it if** you are building a REST API that several people will maintain, you
+want one agreed structure from day one, or you come from a full backend
+framework and miss that structure in Go.
+
+**Use something else if:**
+
+- You only need a router: `net/http`, Chi, Gin or Echo are smaller choices.
+- You need `net/http` handlers and middleware everywhere: Keel runs on
+  [Fiber](https://gofiber.io), which is built on `fasthttp`.
+- You need a large community and years of track record: Keel is young.
+
+"No magic" does not mean no reflection. Keel uses it to load configuration,
+validate input and build OpenAPI schemas. Your routes and dependencies stay
+explicit.
 
 ## Commands
 
-### `keel new <project-name>`
+| Command | What it does |
+|---|---|
+| `keel new <name>` | Create a project |
+| `keel init` | Add Keel to an existing Go project |
+| `keel generate <type> <name>` | Generate a module, service, controller, repository, middleware, guard, scheduler, event, checker or hook |
+| `keel add <addon>` | Install an addon: `gorm`, `mongo`, `redis`, `jwt`, `oauth`, `mail`, `cron`, `otel`, `devpanel` |
+| `keel run <script>` | Run a script from `keel.toml`: `dev`, `build`, `test`, `lint` |
+| `keel doctor` | Check the project for problems |
+| `keel upgrade` | Update the CLI |
 
-Create a new Keel project with the complete structure:
+Full reference: [docs.keel-go.dev/en/cli/overview](https://docs.keel-go.dev/en/cli/overview/)
 
-```bash
-keel new my-api
-```
+## Project structure
 
-### `keel generate [type] [name]`
-
-Generate different components:
-
-```bash
-# Generate a complete module
-keel generate module posts
-
-# Generate individual components
-keel generate controller posts
-keel generate service posts
-keel generate repository posts
-keel generate middleware auth
-keel generate guard admin
-keel generate dto create-user
-keel generate crud products
-```
-
-### `keel run`
-
-Start the development server with live reload:
-
-```bash
-keel run
-```
-
-### `keel upgrade`
-
-Update Keel CLI using the correct path for your installation. If your binary is
-managed by Homebrew or `go install`, Keel runs the correct package-manager
-command. If the installation source cannot be detected, Keel asks you to update
-manually:
-
-```bash
-keel upgrade
-```
-
-### `keel version`
-
-Show the installed version:
-
-```bash
-keel version
-```
-
-## Project Structure
-
-```
+```text
 my-app/
-├── main.go           # Application entry point
-├── go.mod            # Go module definition
-├── .env              # Environment variables
-├── air.toml          # Live reload configuration
-└── modules/
-    └── users/
-        ├── module.go      # Module registration
-        ├── controller.go  # HTTP handlers
-        ├── service.go     # Business logic
-        └── repository.go  # Data layer
+├── cmd/
+│   └── main.go                  # everything the app loads
+├── internal/
+│   └── modules/
+│       └── users/
+│           ├── users_module.go
+│           ├── users_controller.go
+│           ├── users_service.go
+│           ├── users_dto.go
+│           ├── users_entity.go
+│           └── *_test.go
+├── application.properties       # app configuration
+├── .env                         # values for the placeholders above
+├── keel.toml                    # project metadata and scripts
+└── go.mod
 ```
 
-## Configuration
+## Telemetry
 
-Keel projects use a `keel.toml` file for configuration:
-
-```toml
-[app]
-name = "my-app"
-version = "0.1.0"
-
-[server]
-port = 8080
-host = "localhost"
-```
+The CLI sends anonymous usage data: command name, version, OS and architecture,
+Go version and a random install ID. Turn it off with `keel telemetry disable` or
+`KEEL_TELEMETRY=off`.
 
 ## Contributing
 
@@ -171,7 +176,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 ## Links
 
 - Website: [keel-go.dev](https://keel-go.dev)
-- GitHub: [github.com/slice-soft/ss-keel-cli](https://github.com/slice-soft/ss-keel-cli)
+- Examples: [github.com/slice-soft/ss-keel-examples](https://github.com/slice-soft/ss-keel-examples)
 - Documentation: [docs.keel-go.dev](https://docs.keel-go.dev)
 
 ---
