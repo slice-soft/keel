@@ -121,8 +121,7 @@ func FetchManifest(repo string) (*Manifest, error) {
 // fetchManifestAt downloads keel-addon.json at a git ref. found is false on 404.
 func fetchManifestAt(repo, path, ref string) (*Manifest, bool, error) {
 	rawURL := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s", path, ref, addonManifestFile)
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(rawURL)
+	resp, err := getWithRetry(rawURL)
 	if err != nil {
 		return nil, false, fmt.Errorf("could not fetch keel-addon.json from %s: %w", repo, err)
 	}
@@ -130,6 +129,9 @@ func fetchManifestAt(repo, path, ref string) (*Manifest, bool, error) {
 
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, false, nil
+	}
+	if isTransientStatus(resp.StatusCode) {
+		return nil, false, fmt.Errorf("keel-addon.json fetch returned HTTP %d for %s — GitHub may be having problems; try again in a few minutes", resp.StatusCode, repo)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, false, fmt.Errorf("keel-addon.json fetch returned HTTP %d for %s", resp.StatusCode, repo)

@@ -65,8 +65,7 @@ func FetchRegistry(forceRefresh bool) (*Registry, error) {
 }
 
 func fetchRegistryFromNetwork() (*Registry, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(registryURL)
+	resp, err := getWithRetry(registryURL)
 	if err != nil {
 		return nil, err
 	}
